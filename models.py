@@ -315,24 +315,74 @@ def _split_text_for_language(text: str, lang_code: str) -> List[str]:
     if not base_text:
         return []
 
-    pattern = r'[^.!?]+[.!?]*'
+    base_pattern = r'[^.!?]+[.!?]*'
 
     if lang_code in ESPEAK_LANG_CODES:
-        pattern = r'[^.!?;:,]+[.!?;:,]*'
+        sentence_pattern = r'[^.!?]+[.!?]*'
+        raw_sentences = re.findall(sentence_pattern, base_text)
+        sentences = [segment.strip() for segment in raw_sentences if segment.strip()]
+        if not sentences:
+            sentences = [base_text]
 
-        raw_segments = re.findall(pattern, base_text)
-        segments = [segment.strip() for segment in raw_segments if segment.strip()]
+        max_chars = 250
+        max_words = 50
 
-        refined_segments = []
-        for segment in segments:
-            if len(segment) > 180 and ',' in segment:
-                sub_parts = [part.strip() for part in segment.split(',') if part.strip()]
-                refined_segments.extend(sub_parts)
-            else:
-                refined_segments.append(segment)
-        return refined_segments or [base_text]
+        def split_by_words(content: str) -> List[str]:
+            words = content.split()
+            if not words:
+                return []
 
-    raw_segments = re.findall(pattern, base_text)
+            segments: List[str] = []
+            current: List[str] = []
+
+            for word in words:
+                if current:
+                    candidate = ' '.join(current + [word])
+                    if len(candidate) > max_chars or len(current) >= max_words:
+                        segments.append(' '.join(current).strip())
+                        current = [word]
+                        continue
+
+                current.append(word)
+
+            if current:
+                segments.append(' '.join(current).strip())
+
+            return [segment for segment in segments if segment]
+
+        def split_spanish_segment(content: str) -> List[str]:
+            cleaned = content.strip()
+            if not cleaned:
+                return []
+
+            if len(cleaned) <= max_chars and len(cleaned.split()) <= max_words:
+                return [cleaned]
+
+            candidate_parts = re.split(r'(?<=[,;:])\s+', cleaned)
+            parts: List[str] = []
+
+            for part in candidate_parts:
+                part = part.strip()
+                if not part:
+                    continue
+                if len(part) <= max_chars and len(part.split()) <= max_words:
+                    parts.append(part)
+                else:
+                    parts.extend(split_by_words(part))
+
+            if parts:
+                return parts
+
+            fallback = split_by_words(cleaned)
+            return fallback or [cleaned]
+
+        final_segments: List[str] = []
+        for sentence in sentences:
+            final_segments.extend(split_spanish_segment(sentence))
+
+        return final_segments or [base_text]
+
+    raw_segments = re.findall(base_pattern, base_text)
     segments = [segment.strip() for segment in raw_segments if segment.strip()]
     return segments or [base_text]
 

@@ -256,7 +256,7 @@ HTML_TEMPLATE = '''
         <form id="ttsForm">
             <div class="form-group">
                 <label for="text">Texto a convertir:</label>
-                <textarea id="text" name="text" placeholder="Escribe aquí el texto que deseas convertir a voz..." required>Hello! Welcome to Kokoro Text to Speech. This is running on your MacBook Pro.</textarea>
+                <textarea id="text" name="text" placeholder="Welcome to Mr Robot Text to Speech. This is running locally in your computer." required>Welcome to Mr Robot Text to Speech. This is running locally in your computer.</textarea>
             </div>
             
             <div class="form-group" style="display: flex; gap: 15px; align-items: flex-end;">
