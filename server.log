@@ -1,0 +1,59 @@
+2025-12-10 19:28:19,737 - INFO - Phonemizer successfully initialized for language: en-us
+2025-12-10 19:28:19,759 - INFO - Initializing phonemizer for English...
+2025-12-10 19:28:19,760 - INFO - Phonemizer successfully initialized for language: en-us
+2025-12-10 19:28:19,760 - INFO - Downloading voice files... (54 total files)
+2025-12-10 19:28:19,760 - INFO - Voice file af_heart.pt already exists
+2025-12-10 19:28:19,760 - INFO - Voice file af_alloy.pt already exists
+2025-12-10 19:28:19,760 - INFO - Voice file af_aoede.pt already exists
+2025-12-10 19:28:19,760 - INFO - Voice file af_bella.pt already exists
+2025-12-10 19:28:19,760 - INFO - Voice file af_jessica.pt already exists
+2025-12-10 19:28:19,760 - INFO - Voice file af_kore.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file af_nicole.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file af_nova.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file af_river.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file af_sarah.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file af_sky.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_adam.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_echo.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_eric.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_fenrir.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_liam.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_michael.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_onyx.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_puck.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file am_santa.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file bf_alice.pt already exists
+2025-12-10 19:28:19,761 - INFO - Voice file bf_emma.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file bf_isabella.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file bf_lily.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file bm_daniel.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file bm_fable.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file bm_george.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file bm_lewis.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file jf_alpha.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file jf_gongitsune.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file jf_nezumi.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file jf_tebukuro.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file jm_kumo.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file zf_xiaobei.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file zf_xiaoni.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file zf_xiaoxiao.pt already exists
+2025-12-10 19:28:19,762 - INFO - Voice file zf_xiaoyi.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file zm_yunjian.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file zm_yunxi.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file zm_yunxia.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file zm_yunyang.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file ef_dora.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file em_alex.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file em_santa.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file ff_siwis.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file hf_alpha.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file hf_beta.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file hm_omega.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file hm_psi.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file if_sara.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file im_nicola.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file pf_dora.pt already exists
+2025-12-10 19:28:19,763 - INFO - Voice file pm_alex.pt already exists
+2025-12-10 19:28:19,764 - INFO - Voice file pm_santa.pt already exists
+2025-12-10 19:28:19,764 - INFO - All required voice files already exist (54 files)

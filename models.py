@@ -11,6 +11,7 @@ import shutil
 import threading
 import warnings
 import logging
+import re
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -60,6 +61,10 @@ class EnhancedKPipeline(KPipeline):
             raise FileNotFoundError(f"Voice file not found: {voice_path}")
         
         voice_name = voice_path.stem
+
+        # Reuse already-loaded voices to avoid repeated disk hits
+        if voice_name in self.voices:
+            return self.voices[voice_name]
         
         try:
             logger.info(f"Loading voice: {voice_name} from {voice_path}")
@@ -154,6 +159,22 @@ LANGUAGE_CODES = {
     'p': 'Brazilian Portuguese'
 }
 
+# Language families that rely on espeak-ng for G2P and need extra handling
+ESPEAK_LANG_CODES = {'e', 'f', 'h', 'i', 'p'}
+
+# Mapping from Kokoro lang_code to phonemizer language identifier
+PHONEMIZER_LANG_MAP = {
+    'a': 'en-us',
+    'b': 'en-gb',
+    'e': 'es',
+    'f': 'fr-fr',
+    'h': 'hi',
+    'i': 'it',
+    'p': 'pt-br',
+    'j': 'ja',
+    'z': 'zh'
+}
+
 
 def patch_json_load() -> None:
     """Patch json.load to handle UTF-8 encoded files with special characters"""
@@ -217,16 +238,9 @@ phonemizer_available = False  # Global flag to track if phonemizer is working
 current_phonemizer_lang = None  # Track current phonemizer language
 
 def initialize_phonemizer(language: str = 'en-us') -> bool:
-    """Initialize phonemizer for a specific language
-    
-    Args:
-        language: Language code for phonemizer (e.g., 'en-us', 'zh')
-        
-    Returns:
-        True if initialization successful, False otherwise
-    """
+    """Initialize phonemizer for a specific language."""
     global phonemizer_available, current_phonemizer_lang
-    
+
     try:
         from phonemizer.backend.espeak.wrapper import EspeakWrapper
         from phonemizer import phonemize
@@ -250,11 +264,9 @@ def initialize_phonemizer(language: str = 'en-us') -> bool:
                 current_phonemizer_lang = language
                 logger.info(f"Phonemizer successfully initialized for language: {language}")
                 return True
-            else:
-                logger.warning("Phonemization returned empty result")
-                return False
+            logger.warning("Phonemization returned empty result")
+            return False
         except Exception as e:
-            # Continue without espeak functionality - be more specific about error types
             if "espeak" in str(e).lower():
                 logger.warning(f"eSpeak not found: {e}")
             else:
@@ -273,8 +285,91 @@ try:
 except Exception as e:
     logger.warning(f"Could not initialize default phonemizer: {e}")
 
+
+def _normalize_phoneme_sequence(ps):
+    """Convert phoneme outputs into a space-delimited string."""
+    if ps is None:
+        return None
+    if isinstance(ps, str):
+        cleaned = ps.strip()
+        return cleaned or None
+    if isinstance(ps, (list, tuple)):
+        parts = []
+        for item in ps:
+            if isinstance(item, str):
+                value = item.strip()
+                if value:
+                    parts.append(value)
+        return ' '.join(parts) if parts else None
+    return str(ps)
+
+
+def _split_text_for_language(text: str, lang_code: str) -> List[str]:
+    """Split text into manageable segments based on language capabilities."""
+    import re
+
+    if not text:
+        return []
+
+    base_text = text.strip()
+    if not base_text:
+        return []
+
+    pattern = r'[^.!?]+[.!?]*'
+
+    if lang_code in ESPEAK_LANG_CODES:
+        pattern = r'[^.!?;:,]+[.!?;:,]*'
+
+        raw_segments = re.findall(pattern, base_text)
+        segments = [segment.strip() for segment in raw_segments if segment.strip()]
+
+        refined_segments = []
+        for segment in segments:
+            if len(segment) > 180 and ',' in segment:
+                sub_parts = [part.strip() for part in segment.split(',') if part.strip()]
+                refined_segments.extend(sub_parts)
+            else:
+                refined_segments.append(segment)
+        return refined_segments or [base_text]
+
+    raw_segments = re.findall(pattern, base_text)
+    segments = [segment.strip() for segment in raw_segments if segment.strip()]
+    return segments or [base_text]
+
+
+def _prepare_espeak_phonemes(model: 'EnhancedKPipeline', text: str) -> Optional[str]:
+    """Extract a clean phoneme string from an espeak G2P result."""
+    if not text:
+        return None
+
+    try:
+        raw_phonemes = model.g2p(text)
+    except Exception as exc:  # pragma: no cover - defensive logging
+        logger.warning(f"G2P conversion failed for segment: {exc}")
+        return None
+
+    # Espeak may return a tuple like (phonemes, None) or nested sequences
+    if isinstance(raw_phonemes, tuple):
+        raw_phonemes = raw_phonemes[0]
+
+    normalized = _normalize_phoneme_sequence(raw_phonemes)
+    if not normalized:
+        return None
+
+    # Collapse whitespace to avoid double spaces that inflate len() checks
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if not normalized:
+        return None
+
+    if len(normalized) > 510:
+        logger.warning(f"Truncating espeak phoneme string from {len(normalized)} to 510 characters")
+        normalized = normalized[:510]
+
+    return normalized
+
 # Initialize pipeline globally with thread safety
-_pipeline = None
+# Changed to dict to support multiple language pipelines (English, Spanish, etc.)
+_pipelines = {}  # lang_code -> pipeline instance
 _pipeline_lock = threading.RLock()  # Reentrant lock for thread safety
 _voice_cache_lock = threading.RLock()  # Separate lock for voice cache operations
 _download_lock = threading.Lock()  # Lock for download operations
@@ -438,14 +533,14 @@ def build_model(model_path: str, device: str, repo_version: str = "main", lang_c
     Returns:
         Initialized EnhancedKPipeline instance
     """
-    global _pipeline, _pipeline_lock
+    global _pipelines, _pipeline_lock
 
     # Use a lock for thread safety
     with _pipeline_lock:
-        # Don't reuse pipeline if language code is different
-        # (each language may need different configuration)
-        if _pipeline is not None and hasattr(_pipeline, 'lang_code') and _pipeline.lang_code == lang_code:
-            return _pipeline
+        # Reuse existing pipeline for this language if available
+        if lang_code in _pipelines:
+            logger.info(f"Reusing existing pipeline for lang_code: {lang_code}")
+            return _pipelines[lang_code]
 
         try:
             # Patch json loading before initializing pipeline
@@ -517,11 +612,12 @@ def build_model(model_path: str, device: str, repo_version: str = "main", lang_c
                 except Exception as e:
                     logger.warning(f"Could not initialize Chinese phonemizer: {e}")
             else:
-                logger.info("Initializing phonemizer for English...")
+                fallback_lang = PHONEMIZER_LANG_MAP.get(lang_code, 'en-us')
+                logger.info(f"Initializing phonemizer for language '{lang_code}' -> '{fallback_lang}'")
                 try:
-                    initialize_phonemizer('en-us')
+                    initialize_phonemizer(fallback_lang)
                 except Exception as e:
-                    logger.warning(f"Could not initialize English phonemizer: {e}")
+                    logger.warning(f"Could not initialize phonemizer '{fallback_lang}': {e}")
 
             # Download voice files - require at least one voice
             try:
@@ -545,6 +641,12 @@ def build_model(model_path: str, device: str, repo_version: str = "main", lang_c
             # Store language code and device
             pipeline_instance.lang_code = lang_code
             pipeline_instance.device = device
+            
+            # CRITICAL: Move the internal model to the specified device (GPU/MPS)
+            if hasattr(pipeline_instance, 'model') and pipeline_instance.model is not None:
+                logger.info(f"Moving internal KModel from {pipeline_instance.model.device} to {device}")
+                pipeline_instance.model = pipeline_instance.model.to(device)
+                logger.info(f"✅ Internal KModel now on: {pipeline_instance.model.device}")
 
             # Try to load the first available voice with improved error handling
             voice_loaded = False
@@ -563,8 +665,9 @@ def build_model(model_path: str, device: str, repo_version: str = "main", lang_c
             if not voice_loaded:
                 logger.warning("Warning: Could not load any voice models")
 
-            # Set the global _pipeline only after successful initialization
-            _pipeline = pipeline_instance
+            # Store pipeline instance in the global dict by lang_code
+            _pipelines[lang_code] = pipeline_instance
+            logger.info(f"✅ Pipeline for '{lang_code}' initialized and cached")
 
         except Exception as e:
             logger.error(f"Error initializing pipeline: {e}")
@@ -572,7 +675,7 @@ def build_model(model_path: str, device: str, repo_version: str = "main", lang_c
             restore_json_load()
             raise
 
-        return _pipeline
+        return _pipelines[lang_code]
 
 def list_available_voices() -> List[str]:
     """List all available voice models"""
@@ -732,19 +835,65 @@ def generate_speech(
 
         # Generate speech (outside the lock for better concurrency)
         logger.info(f"Generating speech with device: {model.device}")
-        generator = model(
-            text,
-            voice=str(voice_path),
-            speed=speed,
-            split_pattern=r'\n+'
-        )
 
-        # Get first generated segment and convert numpy array to tensor if needed
-        for gs, ps, audio in generator:
-            if audio is not None:
+        segments = _split_text_for_language(text, model.lang_code)
+        use_espeak_pipeline = model.lang_code in ESPEAK_LANG_CODES
+
+        if len(segments) > 1:
+            logger.info(f"Text split into {len(segments)} segment(s) for synthesis")
+
+        # Collect generated segments and concatenate them
+        audio_segments = []
+        all_phonemes = []
+
+        segment_iterable = segments if use_espeak_pipeline else [text]
+
+        for idx, segment_text in enumerate(segment_iterable, start=1):
+            if not segment_text:
+                continue
+
+            if use_espeak_pipeline and len(segments) > 1:
+                logger.info(f"   Synthesizing segment {idx}/{len(segments)}")
+
+            if use_espeak_pipeline:
+                phoneme_string = _prepare_espeak_phonemes(model, segment_text)
+                if not phoneme_string:
+                    logger.info("Skipping empty phoneme segment")
+                    continue
+
+                generator = model.generate_from_tokens(
+                    phoneme_string,
+                    voice=str(voice_path),
+                    speed=speed
+                )
+            else:
+                generator = model(
+                    segment_text,
+                    voice=str(voice_path),
+                    speed=speed,
+                    split_pattern=None
+                )
+
+            for gs, ps, audio in generator:
+                if audio is None:
+                    continue
                 if isinstance(audio, np.ndarray):
                     audio = torch.from_numpy(audio).float()
-                return audio, ps
+                audio_segments.append(audio)
+
+                # Prefer explicit phoneme string when using custom espeak handling
+                if use_espeak_pipeline and isinstance(ps, str) and ps.strip():
+                    all_phonemes.append(ps.strip())
+                else:
+                    normalized_ps = _normalize_phoneme_sequence(ps)
+                    if normalized_ps:
+                        all_phonemes.append(normalized_ps)
+        
+        # Concatenate all audio segments if any were generated
+        if audio_segments:
+            final_audio = torch.cat(audio_segments, dim=0) if len(audio_segments) > 1 else audio_segments[0]
+            final_phonemes = ' '.join(all_phonemes) if all_phonemes else None
+            return final_audio, final_phonemes
 
         return None, None
     except (ValueError, FileNotFoundError, RuntimeError, KeyError, AttributeError, TypeError) as e:
@@ -755,3 +904,142 @@ def generate_speech(
         import traceback
         traceback.print_exc()
         return None, None
+
+
+def generate_speech_streaming(
+    model: EnhancedKPipeline,
+    text: str,
+    voice: str,
+    lang: str = 'a',
+    device: str = 'cpu',
+    speed: float = 1.0
+):
+    """Generate speech with streaming support, yielding audio chunks as they're generated
+    
+    Args:
+        model: EnhancedKPipeline instance
+        text: Text to synthesize
+        voice: Voice name (e.g. 'af_bella')
+        lang: Language code ('a' for American English, 'b' for British English)
+        device: Device to use ('cuda' or 'cpu')
+        speed: Speech speed multiplier (default: 1.0)
+        
+    Yields:
+        Tuples of (audio_chunk, phonemes, is_final)
+    """
+    global _pipeline_lock
+    
+    try:
+        if model is None:
+            raise ValueError("Model is None - pipeline not properly initialized")
+        
+        # Format voice name and path
+        voice_name = voice.replace('.pt', '')
+        voice_path = Path("voices").resolve() / f"{voice_name}.pt"
+        
+        # Check if voice file exists
+        if not voice_path.exists():
+            raise ValueError(f"Voice file not found: {voice_path}")
+        
+        # Thread-safe initialization of model properties and voice loading
+        with _pipeline_lock:
+            # Ensure device is set
+            model.device = device
+            
+            # Ensure voice is loaded before generating
+            if voice_name not in model.voices:
+                logger.info(f"Loading voice {voice_name}...")
+                try:
+                    model.load_voice(str(voice_path))
+                    if voice_name not in model.voices:
+                        raise ValueError("Voice load succeeded but voice not in model.voices dictionary")
+                except Exception as e:
+                    raise ValueError(f"Failed to load voice {voice_name}: {e}")
+        
+        # Generate speech (outside the lock for better concurrency)
+        logger.info(f"Generating speech with streaming, device: {model.device}, text: '{text[:100]}...'")
+        
+        # Log detallado del phonemizer
+        logger.info(f"🔍 PHONEMIZER INFO:")
+        logger.info(f"   - Model lang_code: {model.lang_code}")
+        logger.info(f"   - Requested lang: {lang}")
+        if hasattr(model, 'g2p'):
+            logger.info(f"   - G2P backend type: {type(model.g2p).__name__}")
+            if hasattr(model.g2p, 'language'):
+                logger.info(f"   - G2P language: {model.g2p.language}")
+        else:
+            logger.warning(f"   - ⚠️ No G2P backend found in model!")
+        
+        sentences = _split_text_for_language(text, model.lang_code)
+        use_espeak_pipeline = model.lang_code in ESPEAK_LANG_CODES
+        logger.info(f"📝 Texto dividido en {len(sentences)} segmento(s) potenciales")
+        if sentences:
+            logger.info(f"   Primer segmento: '{sentences[0][:50]}...'")
+
+        chunk_count = 0
+
+        if use_espeak_pipeline:
+            logger.info("Streaming manual para idioma basado en espeak")
+            for idx, sentence in enumerate(sentences, start=1):
+                if not sentence:
+                    continue
+                if len(sentences) > 1:
+                    logger.info(f"   ▶ Segmento {idx}/{len(sentences)}: '{sentence[:60]}...'")
+
+                phoneme_string = _prepare_espeak_phonemes(model, sentence)
+                if not phoneme_string:
+                    logger.info("   ⚠️ Segmento sin fonemas, se omite")
+                    continue
+
+                generator = model.generate_from_tokens(
+                    phoneme_string,
+                    voice=str(voice_path),
+                    speed=speed
+                )
+
+                for gs, ps, audio in generator:
+                    if audio is None:
+                        continue
+                    if isinstance(audio, np.ndarray):
+                        audio = torch.from_numpy(audio).float()
+
+                    audio_np = audio.cpu().numpy()
+                    total_len = len(audio_np)
+                    chunk_size = 6000  # ~0.25s per chunk at 24 kHz
+
+                    start = 0
+                    while start < total_len:
+                        end = min(start + chunk_size, total_len)
+                        chunk = audio_np[start:end]
+                        chunk_count += 1
+                        logger.info(f"Yielding chunk {chunk_count}: {len(chunk)} samples")
+                        yield (chunk, ps if isinstance(ps, str) else phoneme_string, False)
+                        start = end
+        else:
+            logger.info("Streaming: usando split por oraciones (., !, ?) para streaming progresivo")
+            generator = model(
+                text,
+                voice=str(voice_path),
+                speed=speed,
+                split_pattern=r'[.!?]+'
+            )
+
+            for gs, ps, audio in generator:
+                if audio is None:
+                    continue
+                if isinstance(audio, np.ndarray):
+                    audio = torch.from_numpy(audio).float()
+                chunk_count += 1
+                audio_np = audio.cpu().numpy()
+                logger.info(f"Yielding chunk {chunk_count}: {len(audio_np)} samples")
+                yield (audio_np, _normalize_phoneme_sequence(ps), False)
+        
+        # Signal that generation is complete
+        yield (None, None, True)
+        logger.info(f"Streaming completed: {chunk_count} chunks generated")
+        
+    except Exception as e:
+        logger.error(f"Error generating speech streaming: {e}")
+        import traceback
+        traceback.print_exc()
+        yield (None, str(e), True)
