@@ -238,6 +238,97 @@ HTML_TEMPLATE = '''
             font-size: 0.9em;
             margin-top: 5px;
         }
+        .doc-controls {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .player-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .icon-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%);
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none;
+        }
+        .icon-button:hover,
+        .icon-button:focus-visible {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(24, 90, 157, 0.35);
+        }
+        .control-button {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .control-button:hover:not(:disabled),
+        .control-button:focus-visible:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(102, 126, 234, 0.35);
+        }
+        .control-button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        .doc-status {
+            background: #f5f7ff;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 0.95em;
+            color: #4a4a7a;
+            margin-bottom: 15px;
+        }
+        .paragraph-container {
+            max-height: 260px;
+            overflow-y: auto;
+            padding: 12px;
+            border: 2px solid #e0e4ff;
+            border-radius: 12px;
+            background: #fafbff;
+            margin-bottom: 25px;
+        }
+        .paragraph-item {
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            line-height: 1.5;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .paragraph-item:last-child {
+            margin-bottom: 0;
+        }
+        .paragraph-item:hover {
+            background: rgba(102, 126, 234, 0.08);
+        }
+        .paragraph-item.active {
+            background: rgba(102, 126, 234, 0.18);
+            border-left: 4px solid #667eea;
+        }
     </style>
 </head>
 <body>
@@ -252,9 +343,27 @@ HTML_TEMPLATE = '''
                 💻 Hardware: {{ device_name }}
             </span>
         </div>
+
+        <div class="doc-controls">
+            <label for="pdfInput" class="icon-button" title="Cargar PDF" aria-label="Cargar PDF">
+                📄
+            </label>
+            <input type="file" id="pdfInput" accept="application/pdf" hidden>
+            <button type="button" class="icon-button" id="cancelPdfBtn" title="Cancelar PDF y volver a texto" aria-label="Cancelar PDF" style="display: none; background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);">
+                ✖️
+            </button>
+            <div class="player-controls">
+                <button type="button" class="control-button" id="rewindBtn" title="Retroceder 10 segundos" aria-label="Retroceder 10 segundos" disabled>⏪</button>
+                <button type="button" class="control-button" id="pauseBtn" title="Pausar" aria-label="Pausar" disabled>⏸</button>
+                <button type="button" class="control-button" id="stopBtn" title="Detener" aria-label="Detener" disabled>⏹</button>
+            </div>
+        </div>
+
+        <div id="documentStatus" class="doc-status">Sin documento cargado.</div>
+        <div id="paragraphContainer" class="paragraph-container"></div>
         
         <form id="ttsForm">
-            <div class="form-group">
+            <div class="form-group" id="textInputGroup">
                 <label for="text">Texto a convertir:</label>
                 <textarea id="text" name="text" placeholder="Welcome to Mr Robot Text to Speech. This is running locally in your computer." required>Welcome to Mr Robot Text to Speech. This is running locally in your computer.</textarea>
             </div>
@@ -302,10 +411,17 @@ HTML_TEMPLATE = '''
                 </div>
             </div>
             
-            <div class="form-group">
-                <label for="bufferSize">Buffer de Streaming (segundos): <span id="bufferValue">0.5</span>s</label>
-                <input type="range" id="bufferSize" min="0.5" max="8.0" step="0.5" value="0.5" style="width: 100%; cursor: pointer;">
-                <p style="font-size: 0.9em; color: #666; margin-top: 5px;">Buffer más grande = menos interrupciones pero más latencia inicial</p>
+            <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <label for="speed">🎚️ Velocidad: <span id="speedValue">1.0</span>x</label>
+                    <input type="range" id="speed" min="0.5" max="2.0" step="0.1" value="1.0" style="width: 100%; cursor: pointer;">
+                    <p style="font-size: 0.85em; color: #666; margin-top: 3px;">0.5x = Muy lento | 1.0x = Normal | 2.0x = Rápido</p>
+                </div>
+                <div>
+                    <label for="bufferSize">Buffer de Streaming: <span id="bufferValue">0.5</span>s</label>
+                    <input type="range" id="bufferSize" min="0.5" max="8.0" step="0.5" value="0.5" style="width: 100%; cursor: pointer;">
+                    <p style="font-size: 0.85em; color: #666; margin-top: 3px;">Mayor = menos interrupciones, más latencia</p>
+                </div>
             </div>
             
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
@@ -326,32 +442,282 @@ HTML_TEMPLATE = '''
         <div id="result"></div>
     </div>
     
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
-        let startTime = null;
-        let timerInterval = null;
-        let currentAudioContext = null;
-        let currentReader = null;
-        
-        // Actualizar el valor del buffer cuando cambia el slider
-        document.getElementById('bufferSize').addEventListener('input', (e) => {
-            const bufferValueEl = document.getElementById('bufferValue');
-            if (bufferValueEl) {
-                bufferValueEl.textContent = e.target.value;
-            }
-        });
-        
-        // Filtrar voces por idioma seleccionado
+        const pdfjsLib = window['pdfjs-dist/build/pdf'];
+        if (pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        const textarea = document.getElementById('text');
+        const bufferSlider = document.getElementById('bufferSize');
+        const bufferValueEl = document.getElementById('bufferValue');
+        const speedSlider = document.getElementById('speed');
+        const speedValueEl = document.getElementById('speedValue');
         const languageSelect = document.getElementById('language');
         const voiceSelect = document.getElementById('voice');
+        const resultDiv = document.getElementById('result');
+        const loadingDiv = document.getElementById('loading');
+        const loadingText = document.getElementById('loadingText');
+        const generateBtn = document.getElementById('generateBtn');
+        const streamBtn = document.getElementById('streamBtn');
+        const pdfInput = document.getElementById('pdfInput');
+        const cancelPdfBtn = document.getElementById('cancelPdfBtn');
+        const textInputGroup = document.getElementById('textInputGroup');
+        const docStatus = document.getElementById('documentStatus');
+
+        console.log('[TTS] Front-end initialized');
+        const paragraphContainer = document.getElementById('paragraphContainer');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const rewindBtn = document.getElementById('rewindBtn');
+        const timerEl = document.getElementById('timer');
+        const timerValueEl = document.getElementById('timerValue');
+
+        let startTime = null;
+        let timerInterval = null;
+        
+        // Update speed value display
+        speedSlider.addEventListener('input', (e) => {
+            speedValueEl.textContent = parseFloat(e.target.value).toFixed(1);
+        });
+
+        function updateTimer() {
+            if (!startTime || !timerValueEl) {
+                return;
+            }
+            const elapsed = (Date.now() - startTime) / 1000;
+            timerValueEl.textContent = elapsed.toFixed(2);
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            if (timerEl) {
+                timerEl.style.display = 'block';
+            }
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            timerInterval = setInterval(updateTimer, 200);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            updateTimer();
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch] || ch));
+        }
+
+        function sanitizeDocName(name) {
+            return (name || 'documento').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 60) || 'documento';
+        }
+
+        function computeParagraphsFromText(text) {
+            const newlineRegex = new RegExp('\\r\\n', 'g');
+            const splitRegex = new RegExp('\\n\\s*\\n+');
+            return text
+                .replace(newlineRegex, '\\n')
+                .split(splitRegex)
+                .map((p) => p.trim())
+                .filter(Boolean);
+        }
+
+        function renderParagraphs(activeIndex) {
+            paragraphContainer.innerHTML = '';
+            if (!documentState.paragraphs.length) {
+                const emptyMsg = document.createElement('p');
+                emptyMsg.style.color = '#667';
+                emptyMsg.style.fontSize = '0.95em';
+                emptyMsg.textContent = 'Carga un PDF o escribe texto para generar los párrafos.';
+                paragraphContainer.appendChild(emptyMsg);
+                return;
+            }
+            documentState.paragraphs.forEach((paragraph, index) => {
+                const item = document.createElement('div');
+                item.className = 'paragraph-item';
+                item.dataset.index = String(index);
+                item.textContent = paragraph;
+                if (index === activeIndex) {
+                    item.classList.add('active');
+                }
+                paragraphContainer.appendChild(item);
+            });
+            if (activeIndex >= 0) {
+                const activeEl = paragraphContainer.querySelector('.paragraph-item.active');
+                if (activeEl) {
+                    activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        }
+
+        function highlightParagraph(index) {
+            const items = paragraphContainer.querySelectorAll('.paragraph-item');
+            items.forEach((item) => item.classList.remove('active'));
+            if (index >= 0 && index < items.length) {
+                const target = items[index];
+                target.classList.add('active');
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function updateDocumentStatus() {
+            if (!documentState.docName) {
+                docStatus.textContent = 'Sin documento cargado.';
+                return;
+            }
+            const total = documentState.paragraphs.length;
+            if (!total) {
+                docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Sin párrafos detectados`;
+                return;
+            }
+            if (documentState.currentParagraphIndex >= total) {
+                docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Completado (${total} párrafos)`;
+                return;
+            }
+            const current = Math.min(documentState.currentParagraphIndex + 1, total);
+            docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Párrafo ${current} de ${total}`;
+        }
+
+        function saveProgress(paragraphIndex, seconds) {
+            if (!documentState.progressKey) {
+                return;
+            }
+            try {
+                localStorage.setItem(documentState.progressKey, JSON.stringify({ paragraphIndex, seconds }));
+            } catch (e) {
+                console.warn('No se pudo guardar el progreso:', e);
+            }
+        }
+
+        function loadProgress(key) {
+            if (!key) {
+                return null;
+            }
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) {
+                    return null;
+                }
+                const parsed = JSON.parse(raw);
+                if (typeof parsed.paragraphIndex === 'number') {
+                    return parsed;
+                }
+            } catch (e) {
+                console.warn('No se pudo leer el progreso almacenado:', e);
+            }
+            return null;
+        }
+
+        function setDocumentFromText(text, docName) {
+            const paragraphs = computeParagraphsFromText(text);
+            documentState.docName = docName;
+            documentState.paragraphs = paragraphs;
+            documentState.currentParagraphIndex = 0;
+            documentState.savedSeconds = 0;
+
+            let highlightIndex = -1;
+
+            if (docName === 'manual-input') {
+                // Manual input: always start from the beginning, no persisted progress
+                documentState.progressKey = null;
+                if (paragraphs.length) {
+                    highlightIndex = 0;
+                }
+            } else {
+                // PDF or named document: restore last position if available
+                documentState.progressKey = `tts-progress-${sanitizeDocName(docName)}`;
+                const saved = loadProgress(documentState.progressKey);
+                if (saved && paragraphs.length) {
+                    if (saved.paragraphIndex >= paragraphs.length) {
+                        documentState.currentParagraphIndex = paragraphs.length - 1;
+                        documentState.savedSeconds = 0;
+                    } else {
+                        documentState.currentParagraphIndex = Math.max(0, saved.paragraphIndex);
+                        documentState.savedSeconds = saved.seconds || 0;
+                    }
+                }
+                if (paragraphs.length) {
+                    highlightIndex = documentState.currentParagraphIndex;
+                }
+            }
+
+            console.log('[TTS] setDocumentFromText', {
+                docName,
+                paragraphCount: documentState.paragraphs.length,
+                highlightIndex,
+                currentIndex: documentState.currentParagraphIndex
+            });
+
+            textarea.value = text;
+            renderParagraphs(highlightIndex);
+            if (highlightIndex >= 0) {
+                highlightParagraph(highlightIndex);
+            }
+            updateDocumentStatus();
+
+            if (docName === 'manual-input') {
+                textInputGroup.style.display = 'block';
+                cancelPdfBtn.style.display = 'none';
+            } else {
+                textInputGroup.style.display = 'none';
+                cancelPdfBtn.style.display = 'inline-flex';
+            }
+        }
+
+        const documentState = {
+            docName: null,
+            paragraphs: [],
+            progressKey: null,
+            currentParagraphIndex: 0,
+            savedSeconds: 0,
+            streaming: false
+        };
+
+        // Reset document state when text input changes (typing or pasting)
+        function resetManualInputState() {
+            if (documentState.docName === 'manual-input') {
+                // Clear current manual playlist so it will be rebuilt on next Start Streaming
+                documentState.docName = null;
+                documentState.paragraphs = [];
+                documentState.currentParagraphIndex = 0;
+                documentState.savedSeconds = 0;
+                documentState.progressKey = null;
+                paragraphContainer.innerHTML = '';
+                docStatus.textContent = 'Texto modificado. Presiona Start Streaming para reproducir.';
+                textInputGroup.style.display = 'block';
+                cancelPdfBtn.style.display = 'none';
+            }
+        }
+
+        textarea.addEventListener('input', resetManualInputState);
+        textarea.addEventListener('paste', resetManualInputState);
+
+        bufferSlider.addEventListener('input', (event) => {
+            bufferValueEl.textContent = event.target.value;
+            playback.setBufferSeconds(parseFloat(event.target.value));
+        });
 
         function filterVoicesByLanguage(lang) {
             const options = Array.from(voiceSelect.options);
             let firstVisible = null;
-            options.forEach(opt => {
+            options.forEach((opt) => {
                 const optLang = opt.dataset.lang;
-                const visible = !optLang || optLang === lang; // show if matches or unset
+                const visible = !optLang || optLang === lang;
                 opt.hidden = !visible;
-                if (visible && !firstVisible) firstVisible = opt;
+                if (visible && !firstVisible) {
+                    firstVisible = opt;
+                }
             });
             if (firstVisible) {
                 voiceSelect.value = firstVisible.value;
@@ -362,80 +728,317 @@ HTML_TEMPLATE = '''
             filterVoicesByLanguage(languageSelect.value);
         });
 
-        // Initial filter on load
         filterVoicesByLanguage(languageSelect.value);
 
-        // Timer liviano (actualiza cada 200ms con chequeo de null)
-        function updateTimer() {
-            if (!startTime) return;
-            const elapsed = (Date.now() - startTime) / 1000;
-            const timerValueEl = document.getElementById('timerValue');
-            if (timerValueEl) {
-                timerValueEl.textContent = elapsed.toFixed(2);
+        const playback = {
+            audioContext: null,
+            reader: null,
+            sampleRate: 24000,
+            scheduledTime: 0,
+            playbackStarted: false,
+            pendingSegments: [],
+            pendingSamples: 0,
+            floatHistory: [],
+            totalBufferedSamples: 0,
+            currentPlaybackSample: 0,
+            isPaused: false,
+            stopRequested: false,
+            skipSamples: 0,
+            bufferSeconds: parseFloat(bufferSlider.value),
+            chunkSamples: Math.max(2048, Math.floor(24000 * 0.5)),
+            setBufferSeconds(value) {
+                this.bufferSeconds = value;
+                this.chunkSamples = Math.max(2048, Math.floor(this.sampleRate * Math.min(value, 2)));
+            },
+            async requestStop() {
+                this.stopRequested = true;
+                if (this.reader) {
+                    try {
+                        await this.reader.cancel();
+                    } catch (e) {
+                        console.warn('Error cancelando reader:', e);
+                    }
+                    this.reader = null;
+                }
+                if (this.audioContext && this.audioContext.state !== 'closed') {
+                    try {
+                        await this.audioContext.close();
+                    } catch (e) {
+                        console.warn('Error cerrando AudioContext:', e);
+                    }
+                }
+                this.audioContext = null;
+                this.pendingSegments = [];
+                this.pendingSamples = 0;
+                this.floatHistory = [];
+                this.totalBufferedSamples = 0;
+                this.currentPlaybackSample = 0;
+                this.playbackStarted = false;
+                this.isPaused = false;
+            },
+            resetForParagraph(savedSeconds) {
+                if (this.audioContext && this.audioContext.state !== 'closed') {
+                    this.audioContext.close().catch(() => {});
+                }
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                this.scheduledTime = this.audioContext.currentTime;
+                this.pendingSegments = [];
+                this.pendingSamples = 0;
+                this.floatHistory = [];
+                this.totalBufferedSamples = 0;
+                this.currentPlaybackSample = 0;
+                this.playbackStarted = false;
+                this.isPaused = false;
+                this.stopRequested = false;
+                this.skipSamples = Math.max(0, Math.floor(savedSeconds * this.sampleRate));
+            },
+            playChunk(segment, recordHistory = true) {
+                if (!this.audioContext || this.audioContext.state === 'closed' || segment.length === 0) {
+                    return;
+                }
+                if (recordHistory) {
+                    this.floatHistory.push(segment);
+                    this.totalBufferedSamples += segment.length;
+                }
+                const buffer = this.audioContext.createBuffer(1, segment.length, this.sampleRate);
+                buffer.getChannelData(0).set(segment);
+                const source = this.audioContext.createBufferSource();
+                source.buffer = buffer;
+                source.connect(this.audioContext.destination);
+                const now = this.audioContext.currentTime;
+                if (this.scheduledTime < now) {
+                    this.scheduledTime = now;
+                }
+                source.start(this.scheduledTime);
+                this.scheduledTime += buffer.duration;
+                this.currentPlaybackSample += segment.length;
+            },
+            drainPending() {
+                if (!this.audioContext || this.audioContext.state === 'closed') {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.scheduledTime = this.audioContext.currentTime;
+                }
+                while (this.pendingSegments.length > 0) {
+                    const segment = this.pendingSegments.shift();
+                    this.pendingSamples -= segment.length;
+                    this.playChunk(segment, false);
+                }
+            },
+            async consumeStream(response, paragraphIndex) {
+                if (!response.body) {
+                    throw new Error('La respuesta del servidor no contiene datos de streaming');
+                }
+                this.reader = response.body.getReader();
+                const minBufferSamples = Math.floor(this.sampleRate * this.bufferSeconds);
+                let receivedChunks = 0;
+                while (!this.stopRequested) {
+                    const { done, value } = await this.reader.read();
+                    if (done) {
+                        break;
+                    }
+                    if (!value) {
+                        continue;
+                    }
+                    const int16 = new Int16Array(value.buffer, value.byteOffset, value.length / 2);
+                    let float32 = new Float32Array(int16.length);
+                    for (let i = 0; i < int16.length; i++) {
+                        float32[i] = int16[i] / 32768;
+                    }
+                    if (this.skipSamples > 0) {
+                        if (float32.length <= this.skipSamples) {
+                            this.skipSamples -= float32.length;
+                            continue;
+                        }
+                        float32 = float32.subarray(this.skipSamples);
+                        this.skipSamples = 0;
+                    }
+                    if (!float32.length) {
+                        continue;
+                    }
+                    this.floatHistory.push(float32);
+                    this.totalBufferedSamples += float32.length;
+                    this.pendingSegments.push(float32);
+                    this.pendingSamples += float32.length;
+                    receivedChunks += 1;
+                    if (!this.playbackStarted) {
+                        const bufferReady = this.totalBufferedSamples >= minBufferSamples;
+                        if (bufferReady) {
+                            this.playbackStarted = true;
+                            loadingDiv.style.display = 'none';
+                            resultDiv.style.display = 'block';
+                            resultDiv.className = 'success';
+                            resultDiv.innerHTML = `
+                                <h3>▶️ Reproduciendo párrafo ${paragraphIndex + 1} / ${documentState.paragraphs.length}</h3>
+                                <p>Chunks cargados: ${receivedChunks}</p>
+                            `;
+                            this.drainPending();
+                        } else if (loadingDiv) {
+                            loadingDiv.style.display = 'block';
+                            if (loadingText) {
+                                const percent = Math.min(100, Math.floor((this.totalBufferedSamples / Math.max(1, minBufferSamples)) * 100));
+                                loadingText.textContent = `Buffering ${percent}% (${receivedChunks} chunks)`;
+                            }
+                        }
+                    } else {
+                        this.drainPending();
+                    }
+                }
+                if (!this.stopRequested) {
+                    this.drainPending();
+                }
+            },
+            async finishPlayback() {
+                if (!this.audioContext) {
+                    return;
+                }
+                const remainingMs = Math.max(((this.scheduledTime - this.audioContext.currentTime) * 1000) + 500, 500);
+                await new Promise((resolve) => setTimeout(resolve, remainingMs));
+                if (this.audioContext && this.audioContext.state !== 'closed') {
+                    await this.audioContext.close();
+                }
+                this.audioContext = null;
+                this.reader = null;
+                this.pendingSegments = [];
+                this.pendingSamples = 0;
+                this.playbackStarted = false;
+            },
+            async pauseOrResume() {
+                if (!this.audioContext) {
+                    return;
+                }
+                if (this.audioContext.state === 'suspended') {
+                    await this.audioContext.resume();
+                    this.isPaused = false;
+                } else if (this.audioContext.state === 'running') {
+                    await this.audioContext.suspend();
+                    this.isPaused = true;
+                }
+            },
+            async rewind(seconds) {
+                if (!this.audioContext || !this.floatHistory.length) {
+                    return null;
+                }
+                const totalSamples = this.floatHistory.reduce((acc, segment) => acc + segment.length, 0);
+                if (!totalSamples) {
+                    return null;
+                }
+                const rewindSamples = Math.floor(seconds * this.sampleRate);
+                const targetSample = Math.max(this.currentPlaybackSample - rewindSamples, 0);
+                const merged = new Float32Array(totalSamples);
+                let offset = 0;
+                for (const segment of this.floatHistory) {
+                    merged.set(segment, offset);
+                    offset += segment.length;
+                }
+                await this.audioContext.close();
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                this.scheduledTime = this.audioContext.currentTime;
+                this.pendingSegments = [];
+                this.pendingSamples = 0;
+                this.playbackStarted = true;
+                this.isPaused = false;
+                this.currentPlaybackSample = targetSample;
+                let index = targetSample;
+                while (index < merged.length) {
+                    const end = Math.min(index + this.chunkSamples, merged.length);
+                    const slice = merged.subarray(index, end);
+                    this.playChunk(slice, false);
+                    index = end;
+                }
+                return targetSample / this.sampleRate;
             }
-        }
-        function startTimer() {
-            startTime = Date.now();
-            const timerEl = document.getElementById('timer');
-            if (timerEl) timerEl.style.display = 'block';
-            if (timerInterval) {
-                clearInterval(timerInterval);
+        };
+
+        paragraphContainer.addEventListener('click', (event) => {
+            if (documentState.streaming) {
+                return;
             }
-            timerInterval = setInterval(updateTimer, 200); // 5 Hz para ser liviano
-        }
-        function stopTimer() {
-            if (timerInterval) {
-                clearInterval(timerInterval);
-                timerInterval = null;
+            const item = event.target.closest('.paragraph-item');
+            if (!item) {
+                return;
             }
-            updateTimer();
+            const index = Number(item.dataset.index);
+            if (Number.isNaN(index)) {
+                return;
+            }
+            documentState.currentParagraphIndex = index;
+            documentState.savedSeconds = 0;
+            highlightParagraph(index);
+            updateDocumentStatus();
+            saveProgress(index, 0);
+        });
+
+        if (pdfInput) {
+            pdfInput.addEventListener('change', async (event) => {
+                const file = event.target.files && event.target.files[0];
+                if (!file) {
+                    return;
+                }
+                try {
+                    if (!pdfjsLib) {
+                        throw new Error('PDF.js no está disponible.');
+                    }
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    const parts = [];
+                    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+                        const page = await pdf.getPage(pageNumber);
+                        const textContent = await page.getTextContent();
+                        const pageText = textContent.items.map((item) => item.str).join(' ');
+                        parts.push(pageText);
+                    }
+                    const newlineSeparator = String.fromCharCode(10, 10);
+                    const fullText = parts.join(newlineSeparator);
+                    setDocumentFromText(fullText, file.name);
+                    resultDiv.style.display = 'none';
+                } catch (error) {
+                    alert(`No fue posible leer el PDF: ${error.message}`);
+                } finally {
+                    event.target.value = '';
+                }
+            });
         }
-        
-        // Modo 1: Generar Audio Completo (sin streaming)
-        document.getElementById('ttsForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
-            const text = document.getElementById('text').value;
-            const voice = document.getElementById('voice').value;
-            const language = document.getElementById('language').value;
-            const resultDiv = document.getElementById('result');
-            const loadingDiv = document.getElementById('loading');
-            const loadingText = document.getElementById('loadingText');
-            const generateBtn = document.getElementById('generateBtn');
-            const streamBtn = document.getElementById('streamBtn');
-            
-            // Mostrar loading (con verificación por si el elemento no existe)
-            if (loadingText) loadingText.textContent = 'Generando audio completo...';
-            if (loadingDiv) loadingDiv.style.display = 'block';
+
+        document.getElementById('ttsForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const text = textarea.value.trim();
+            const voice = voiceSelect.value;
+            const language = languageSelect.value;
+            if (!text) {
+                alert('Ingresa texto para generar audio.');
+                return;
+            }
+            if (!documentState.docName || documentState.docName === 'manual-input') {
+                setDocumentFromText(text, 'manual-input');
+            }
+            if (loadingText) {
+                loadingText.textContent = 'Generando audio completo...';
+            }
+            loadingDiv.style.display = 'block';
             resultDiv.style.display = 'none';
             generateBtn.disabled = true;
             streamBtn.disabled = true;
             startTimer();
-            
             try {
+                const speed = parseFloat(speedSlider.value);
                 const response = await fetch('/generate', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ text, voice, language })
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, voice, language, speed })
                 });
-                
                 const data = await response.json();
-                
                 stopTimer();
                 loadingDiv.style.display = 'none';
                 resultDiv.style.display = 'block';
                 generateBtn.disabled = false;
                 streamBtn.disabled = false;
-                
                 if (data.success) {
+                    const elapsed = (Date.now() - startTime) / 1000;
                     resultDiv.className = 'success';
-                    const genTime = (Date.now() - startTime) / 1000;
                     resultDiv.innerHTML = `
                         <h3>✅ Audio generado exitosamente</h3>
-                        <p><strong>Duración del audio:</strong> ${data.duration} segundos</p>
-                        <p><strong>Tiempo de generación:</strong> ${genTime.toFixed(2)} segundos</p>
+                        <p><strong>Duración:</strong> ${data.duration} segundos</p>
+                        <p><strong>Tiempo de generación:</strong> ${elapsed.toFixed(2)} segundos</p>
                         <audio controls autoplay>
                             <source src="/audio/${data.filename}" type="audio/wav">
                         </audio>
@@ -457,261 +1060,240 @@ HTML_TEMPLATE = '''
                 streamBtn.disabled = false;
             }
         });
-        
-        // Modo 2: Streaming con Buffer
-        document.getElementById('streamBtn').addEventListener('click', async () => {
-            const text = document.getElementById('text').value;
-            const voice = document.getElementById('voice').value;
-            const language = document.getElementById('language').value;
-            const resultDiv = document.getElementById('result');
-            const loadingDiv = document.getElementById('loading');
-            const loadingText = document.getElementById('loadingText');
-            const generateBtn = document.getElementById('generateBtn');
-            const streamBtn = document.getElementById('streamBtn');
-            const bufferSize = parseFloat(document.getElementById('bufferSize').value);
-            
-            if (!text) {
-                alert('Por favor ingresa un texto');
+
+        async function streamDocument() {
+            if (documentState.streaming) {
                 return;
             }
-            
-            // Limpiar recursos anteriores de forma segura (no bloqueante)
-            if (currentAudioContext) {
-                const oldContext = currentAudioContext;
-                currentAudioContext = null;
-                // Close async sin await para no bloquear
-                if (oldContext.state !== 'closed') {
-                    oldContext.close().catch(e => console.log('Error cerrando contexto anterior:', e));
+
+            const voice = voiceSelect.value;
+            const language = languageSelect.value;
+
+            let paragraphsToStream = [];
+            let startIndex = 0;
+
+            // Manual text: always rebuild playlist from textarea and start at first paragraph
+            if (!documentState.docName || documentState.docName === 'manual-input') {
+                const manualText = textarea.value.trim();
+                if (!manualText) {
+                    alert('Ingresa un texto o carga un PDF antes de iniciar el streaming.');
+                    return;
                 }
+                const paragraphs = computeParagraphsFromText(manualText);
+                if (!paragraphs.length) {
+                    alert('No hay párrafos para leer.');
+                    return;
+                }
+
+                documentState.docName = 'manual-input';
+                documentState.paragraphs = paragraphs;
+                documentState.currentParagraphIndex = 0;
+                documentState.savedSeconds = 0;
+                documentState.progressKey = null;
+
+                renderParagraphs(0);
+                highlightParagraph(0);
+                updateDocumentStatus();
+
+                paragraphsToStream = paragraphs;
+                startIndex = 0;
+            } else {
+                // PDF or named document: use existing playlist and progress
+                if (!documentState.paragraphs.length) {
+                    alert('No hay párrafos para leer.');
+                    return;
+                }
+                if (documentState.currentParagraphIndex >= documentState.paragraphs.length) {
+                    documentState.currentParagraphIndex = 0;
+                    documentState.savedSeconds = 0;
+                }
+                highlightParagraph(documentState.currentParagraphIndex);
+                updateDocumentStatus();
+
+                paragraphsToStream = documentState.paragraphs;
+                startIndex = documentState.currentParagraphIndex;
             }
-            
-            if (currentReader) {
-                const oldReader = currentReader;
-                currentReader = null;
-                oldReader.cancel().catch(e => console.log('Error cancelando reader anterior:', e));
-            }
-            
-            // Mostrar loading (con verificación por si el elemento no existe)
-            if (loadingText) loadingText.textContent = 'Generando audio con streaming...';
-            if (loadingDiv) loadingDiv.style.display = 'block';
-            resultDiv.style.display = 'none';
+
+            console.log('[TTS] streamDocument start', {
+                paragraphCount: documentState.paragraphs.length,
+                currentIndex: documentState.currentParagraphIndex,
+                savedSeconds: documentState.savedSeconds,
+                docName: documentState.docName
+            });
+
+            documentState.streaming = true;
+            playback.stopRequested = false;
+            pauseBtn.disabled = false;
+            pauseBtn.textContent = '⏸️ Pausa';
+            stopBtn.disabled = false;
+            rewindBtn.disabled = false;
             generateBtn.disabled = true;
             streamBtn.disabled = true;
+            resultDiv.style.display = 'none';
+            loadingDiv.style.display = 'none';
             startTimer();
-            
             try {
-                const response = await fetch('/stream', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ text, voice, language })
-                });
-                
-                if (!response.ok) {
-                    throw new Error('Error en streaming');
-                }
-                
-                // TRUE STREAMING: Usar AudioContext para reproducir PCM raw en tiempo real
-                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                currentAudioContext = audioContext;
-                const sampleRate = 24000;
-                const chunkSamples = Math.floor(sampleRate * 0.5); // 0.5s per chunk
-                let scheduledTime = audioContext.currentTime;
-                let totalSamples = 0;
-                let chunkCount = 0;
-                let receivedChunks = 0;
-                const minBufferSeconds = bufferSize;
-                const minChunksBeforePlay = Math.max(1, Math.ceil(bufferSize / 2));
-                let playbackStarted = false;
-                let audioBuffer = [];
-                
-                // Leer el stream y reproducir en tiempo real
-                const reader = response.body.getReader();
-                currentReader = reader;
-                
-                function playChunk(samples) {
-                    if (samples.length === 0 || audioContext.state === 'closed') return;
-                    
-                    try {
-                        const float32Data = new Float32Array(samples.length);
-                        for (let i = 0; i < samples.length; i++) {
-                            float32Data[i] = samples[i] / 32768.0;
-                        }
-                        
-                        const buffer = audioContext.createBuffer(1, samples.length, sampleRate);
-                        buffer.getChannelData(0).set(float32Data);
-                        
-                        const source = audioContext.createBufferSource();
-                        source.buffer = buffer;
-                        source.connect(audioContext.destination);
-                        
-                        const now = audioContext.currentTime;
-                        if (scheduledTime < now) {
-                            scheduledTime = now;
-                        }
-                        
-                        source.start(scheduledTime);
-                        scheduledTime += buffer.duration;
-                        chunkCount++;
-                    } catch (e) {
-                        console.error('Error en playChunk:', e);
+                for (let index = startIndex; index < paragraphsToStream.length; index++) {
+                    if (playback.stopRequested) {
+                        break;
                     }
-                }
-
-                // Drain as many buffered chunks as possible without waiting for the next network read
-                function scheduleFromBuffer() {
-                    if (!playbackStarted) return;
-                    while (audioBuffer.length >= chunkSamples && audioContext.state !== 'closed') {
-                        const chunk = audioBuffer.splice(0, chunkSamples);
-                        playChunk(chunk);
+                    console.log('[TTS] streaming paragraph', {
+                        index,
+                        total: paragraphsToStream.length
+                    });
+                    documentState.currentParagraphIndex = index;
+                    highlightParagraph(index);
+                    updateDocumentStatus();
+                    saveProgress(index, documentState.savedSeconds);
+                    playback.setBufferSeconds(parseFloat(bufferSlider.value));
+                    playback.resetForParagraph(index === documentState.currentParagraphIndex ? documentState.savedSeconds : 0);
+                    if (loadingText) {
+                        loadingText.textContent = 'Preparando streaming...';
                     }
-                }
-                
-                try {
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        
-                        if (done) {
-                            // Reproducir TODO el audio restante en el buffer
-                            while (audioBuffer.length > 0) {
-                                const remaining = audioBuffer.length;
-                                const chunkSize = Math.min(remaining, Math.floor(sampleRate * 0.5));
-                                const chunk = audioBuffer.splice(0, chunkSize);
-                                playChunk(chunk);
-                            }
-                            
-                            stopTimer();
-                            const genTime = (Date.now() - startTime) / 1000;
-                            const duration = totalSamples / sampleRate;
-                            
-                            loadingDiv.style.display = 'none';
-                            resultDiv.style.display = 'block';
-                            resultDiv.className = 'success';
-                            resultDiv.innerHTML = `
-                                <h3>✅ Streaming completado</h3>
-                                <p><strong>Chunks recibidos:</strong> ${chunkCount}</p>
-                                <p><strong>Duración:</strong> ${duration.toFixed(2)}s</p>
-                                <p><strong>Tiempo de generación:</strong> ${genTime.toFixed(2)}s</p>
-                                <p><strong>Ratio:</strong> ${(duration/genTime).toFixed(2)}x tiempo real</p>
-                                <p><strong>Buffer usado:</strong> ${bufferSize}s</p>
-                            `;
-                            
-                            // Re-habilitar botones inmediatamente
-                            generateBtn.disabled = false;
-                            streamBtn.disabled = false;
-                            
-                            // Limpiar referencias
-                            currentReader = null;
-                            
-                            // Cerrar AudioContext DESPUÉS de que termine el último chunk
-                            // scheduledTime indica cuándo terminará el último audio programado
-                            const now = audioContext.currentTime;
-                            const timeUntilEnd = (scheduledTime - now) * 1000; // Convert to ms
-                            const closeDelay = Math.max(timeUntilEnd + 500, 1000); // +500ms buffer
-                            
-                            console.log(`🎵 Audio will finish in ${(timeUntilEnd/1000).toFixed(2)}s, closing context in ${(closeDelay/1000).toFixed(2)}s`);
-                            
-                            setTimeout(() => {
-                                if (currentAudioContext === audioContext) {
-                                    audioContext.close();
-                                    currentAudioContext = null;
-                                    console.log('✅ AudioContext cerrado después de reproducción completa');
-                                }
-                            }, closeDelay);
-                            
-                            break;
-                        }
-                        
-                        // Convertir bytes a Int16Array
-                        const int16Data = new Int16Array(value.buffer, value.byteOffset, value.length / 2);
-                        
-                        // Agregar al buffer
-                        for (let i = 0; i < int16Data.length; i++) {
-                            audioBuffer.push(int16Data[i]);
-                        }
-                        
-                        totalSamples += int16Data.length;
-                        receivedChunks++;
-                        
-                        // Mostrar progreso de buffering
-                        if (!playbackStarted) {
-                            const bufferProgress = (audioBuffer.length / (sampleRate * minBufferSeconds) * 100).toFixed(0);
-                            loadingDiv.innerHTML = `
-                                <div class="spinner"></div>
-                                <p>🎵 Buffering... ${bufferProgress}% (${receivedChunks} chunks recibidos)</p>
-                            `;
-                        }
-                        
-                        // Empezar reproducción cuando tengamos suficiente buffer
-                        const minBufferSamples = sampleRate * minBufferSeconds;
-                        const hasEnoughBuffer = audioBuffer.length >= minBufferSamples;
-                        const hasEnoughChunks = receivedChunks >= minChunksBeforePlay;
-                        
-                        if (!playbackStarted && hasEnoughBuffer && hasEnoughChunks) {
-                            playbackStarted = true;
-                            scheduledTime = audioContext.currentTime;
-                            
-                            loadingDiv.style.display = 'none';
-                            resultDiv.style.display = 'block';
-                            resultDiv.className = 'success';
-                            resultDiv.innerHTML = `
-                                <h3>▶️ Reproduciendo (streaming en tiempo real)</h3>
-                                <p>🎵 Buffer: ${bufferSize}s | Chunks: ${receivedChunks}</p>
-                                <p style="font-size: 0.9em; color: #666;">Generando y reproduciendo simultáneamente...</p>
-                            `;
-
-                            // Immediately schedule all buffered audio so the first seconds play smoothly
-                            scheduleFromBuffer();
-                        }
-                        
-                        // Keep draining buffered chunks so playback stays ahead of incoming data
-                        scheduleFromBuffer();
+                    loadingDiv.style.display = 'block';
+                    const speed = parseFloat(speedSlider.value);
+                    const response = await fetch('/stream', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            text: paragraphsToStream[index],
+                            voice,
+                            language,
+                            speed
+                        })
+                    });
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || 'Falló el streaming del párrafo.');
                     }
-                } catch (error) {
-                    console.error('Error en streaming:', error);
-                    stopTimer();
-                    loadingDiv.style.display = 'none';
+                    if (!response.body) {
+                        throw new Error('El servidor no devolvió datos de audio. Verifica que el texto no esté vacío.');
+                    }
+                    await playback.consumeStream(response, index);
+                    if (playback.stopRequested) {
+                        break;
+                    }
+                    await playback.finishPlayback();
+                    documentState.savedSeconds = 0;
+                    documentState.currentParagraphIndex = index + 1;
+                    console.log('[TTS] paragraph finished', {
+                        nextIndex: documentState.currentParagraphIndex,
+                        total: paragraphsToStream.length
+                    });
+                    saveProgress(documentState.currentParagraphIndex, 0);
+                    if (documentState.currentParagraphIndex < paragraphsToStream.length) {
+                        highlightParagraph(documentState.currentParagraphIndex);
+                    } else {
+                        highlightParagraph(-1);
+                    }
+                    updateDocumentStatus();
+                }
+                if (!playback.stopRequested && documentState.currentParagraphIndex >= paragraphsToStream.length) {
+                    highlightParagraph(-1);
+                    updateDocumentStatus();
                     resultDiv.style.display = 'block';
-                    resultDiv.className = 'error';
-                    resultDiv.innerHTML = `<h3>❌ Error</h3><p>${error.message}</p>`;
-                    
-                    // Limpieza sin await (no bloquear)
-                    if (currentReader === reader) {
-                        reader.cancel().catch(e => console.log('Error cancelando reader:', e));
-                        currentReader = null;
-                    }
-                    if (currentAudioContext === audioContext) {
-                        audioContext.close().catch(e => console.log('Error cerrando AudioContext:', e));
-                        currentAudioContext = null;
-                    }
-                    
-                    // Re-habilitar botones INMEDIATAMENTE
-                    generateBtn.disabled = false;
-                    streamBtn.disabled = false;
+                    resultDiv.className = 'success';
+                    resultDiv.innerHTML = '<h3>✅ Documento completado</h3><p>Lectura finalizada.</p>';
                 }
-                
             } catch (error) {
-                console.error('Error outer:', error);
-                stopTimer();
-                loadingDiv.style.display = 'none';
                 resultDiv.style.display = 'block';
                 resultDiv.className = 'error';
                 resultDiv.innerHTML = `<h3>❌ Error</h3><p>${error.message}</p>`;
-                
-                // Limpieza sin await (no bloquear)
-                if (currentReader) {
-                    currentReader.cancel().catch(e => console.log('Error cancelando reader:', e));
-                    currentReader = null;
-                }
-                if (currentAudioContext) {
-                    currentAudioContext.close().catch(e => console.log('Error cerrando AudioContext:', e));
-                    currentAudioContext = null;
-                }
-                
-                // Re-habilitar botones INMEDIATAMENTE
+            } finally {
+                await playback.requestStop();
+                playback.stopRequested = false;
+                stopTimer();
+                loadingDiv.style.display = 'none';
+                pauseBtn.disabled = true;
+                pauseBtn.textContent = '⏸️ Pausa';
+                stopBtn.disabled = true;
+                rewindBtn.disabled = true;
                 generateBtn.disabled = false;
                 streamBtn.disabled = false;
+                documentState.streaming = false;
+                documentState.savedSeconds = 0;
+                saveProgress(documentState.currentParagraphIndex, 0);
+            }
+        }
+
+        streamBtn.addEventListener('click', () => {
+            console.log('[TTS] Start Streaming clicked', {
+                paragraphCount: documentState.paragraphs.length,
+                currentIndex: documentState.currentParagraphIndex,
+                savedSeconds: documentState.savedSeconds,
+                docName: documentState.docName
+            });
+            streamDocument();
+        });
+
+        cancelPdfBtn.addEventListener('click', () => {
+            // Clear document state
+            documentState.docName = null;
+            documentState.paragraphs = [];
+            documentState.currentParagraphIndex = 0;
+            documentState.savedSeconds = 0;
+            documentState.progressKey = null;
+            
+            // Clear UI
+            paragraphContainer.innerHTML = '';
+            docStatus.textContent = 'Sin documento cargado.';
+            resultDiv.style.display = 'none';
+            
+            // Show text input again
+            textInputGroup.style.display = 'block';
+            cancelPdfBtn.style.display = 'none';
+            
+            // Reset PDF input
+            pdfInput.value = '';
+        });
+
+        pauseBtn.addEventListener('click', async () => {
+            if (pauseBtn.disabled) {
+                return;
+            }
+            await playback.pauseOrResume();
+            if (playback.audioContext && playback.audioContext.state === 'suspended') {
+                pauseBtn.textContent = '▶️ Reanudar';
+                saveProgress(documentState.currentParagraphIndex, 0);
+            } else {
+                pauseBtn.textContent = '⏸️ Pausa';
+            }
+        });
+
+        stopBtn.addEventListener('click', async () => {
+            if (stopBtn.disabled) {
+                return;
+            }
+            await playback.requestStop();
+            documentState.streaming = false;
+            documentState.savedSeconds = 0;
+            saveProgress(documentState.currentParagraphIndex, 0);
+            if (documentState.paragraphs.length) {
+                if (documentState.currentParagraphIndex < documentState.paragraphs.length) {
+                    highlightParagraph(documentState.currentParagraphIndex);
+                } else {
+                    highlightParagraph(-1);
+                }
+                updateDocumentStatus();
+            }
+            pauseBtn.disabled = true;
+            pauseBtn.textContent = '⏸️ Pausa';
+            stopBtn.disabled = true;
+            rewindBtn.disabled = true;
+            generateBtn.disabled = false;
+            streamBtn.disabled = false;
+            loadingDiv.style.display = 'none';
+            stopTimer();
+        });
+
+        rewindBtn.addEventListener('click', async () => {
+            if (rewindBtn.disabled) {
+                return;
+            }
+            const seconds = await playback.rewind(10);
+            if (typeof seconds === 'number') {
+                documentState.savedSeconds = seconds;
+                saveProgress(documentState.currentParagraphIndex, seconds);
             }
         });
     </script>
@@ -735,6 +1317,7 @@ def generate():
         data = request.json
         text = data.get('text', '')
         voice = data.get('voice', 'af_bella')
+        speed = float(data.get('speed', 1.0))
         
         # Limpiar el texto: reemplazar CR/LF y otros caracteres problemáticos
         # Mantener saltos de línea simples pero limpiar caracteres de control
@@ -749,7 +1332,7 @@ def generate():
         
         # Generar audio
         lang_code = sanitize_language(data.get('language'), voice)
-        logger.info(f"🌍 IDIOMA SELECCIONADO: {data.get('language')} -> Lang code: {lang_code} (voz: {voice})")
+        logger.info(f"🌍 IDIOMA SELECCIONADO: {data.get('language')} -> Lang code: {lang_code} (voz: {voice}) | Velocidad: {speed}x")
         
         # Obtener o crear el modelo correcto según el idioma
         model = get_model(lang_code if lang_code else 'a')
@@ -760,7 +1343,7 @@ def generate():
             voice=voice,
             lang=lang_code,
             device=DEVICE,
-            speed=1.0
+            speed=speed
         )
         
         if audio is None:
@@ -812,6 +1395,7 @@ def stream_audio():
         data = request.json
         text = data.get('text', '')
         voice = data.get('voice', 'af_bella')
+        speed = float(data.get('speed', 1.0))
         
         # Limpiar el texto
         text = text.replace('\r\n', ' ').replace('\r', ' ').replace('\n', ' ')
@@ -831,7 +1415,7 @@ def stream_audio():
             generation_complete = threading.Event()
             generation_error = []
             
-            logger.info(f"🔥 MULTI-THREADED Streaming: Thread 1=Generación, Thread 2=Streaming")
+            logger.info(f"🔥 MULTI-THREADED Streaming: Thread 1=Generación, Thread 2=Streaming | Velocidad: {speed}x")
             
             def producer_thread():
                 """Thread dedicado a GENERAR audio (CPU-bound)"""
@@ -850,7 +1434,7 @@ def stream_audio():
                         voice=voice,
                         lang=lang_code,
                         device=DEVICE,
-                        speed=1.0
+                        speed=speed
                     ):
                         if is_final:
                             logger.info(f"🧵 Producer: Generación COMPLETA ({chunk_num} chunks)")
