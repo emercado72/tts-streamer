@@ -94,7 +94,7 @@ HTML_TEMPLATE = '''
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MrRobot TTS - Text to Speech</title>
+    <title>TTS Streamer - Text to Speech</title>
     <style>
         * {
             margin: 0;
@@ -256,43 +256,60 @@ HTML_TEMPLATE = '''
             justify-content: center;
             width: 40px;
             height: 40px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%);
-            color: white;
+            border-radius: 50%;
+            background: transparent;
+            color: #4a5578;
             font-size: 20px;
             cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
+            transition: all 0.2s ease;
             border: none;
+            padding: 0;
+        }
+        .icon-button svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
         }
         .icon-button:hover,
         .icon-button:focus-visible {
-            transform: translateY(-1px);
-            box-shadow: 0 8px 18px rgba(24, 90, 157, 0.35);
+            background: #f0f2f8;
+            color: #2d3653;
+        }
+        .icon-button-danger {
+            color: #dc3545;
+        }
+        .icon-button-danger:hover,
+        .icon-button-danger:focus-visible {
+            background: #fff5f6;
+            color: #b02a37;
         }
         .control-button {
-            width: 36px;
-            height: 36px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
             border: none;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: transparent;
+            color: #4a5578;
             font-size: 18px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
+            transition: all 0.2s ease;
+            padding: 0;
         }
-        .control-button:hover:not(:disabled),
-        .control-button:focus-visible:not(:disabled) {
-            transform: translateY(-1px);
-            box-shadow: 0 8px 18px rgba(102, 126, 234, 0.35);
+        .control-button svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
+        }
+        .control-button:hover:not(:disabled) {
+            background: #f0f2f8;
+            color: #2d3653;
         }
         .control-button:disabled {
-            opacity: 0.45;
+            opacity: 0.25;
             cursor: not-allowed;
-            box-shadow: none;
-            transform: none;
         }
         .doc-status {
             background: #f5f7ff;
@@ -333,51 +350,57 @@ HTML_TEMPLATE = '''
 </head>
 <body>
     <div class="container">
-        <h1>🎙️ MrRobot TTS</h1>
-        <p class="subtitle">Convierte texto a voz de alta calidad</p>
+        <h1>🎙️ TTS Streamer <span style="font-size: 0.5em; font-weight: 400; color: #888; margin-left: 8px;">powered by Kokoro</span></h1>
+        <p class="subtitle">Text to Speech Streamer and PDF Reader</p>
         
         <div class="info-box">
-            <strong>✓ Sistema funcionando en tu MacBook Pro</strong><br>
-            <span class="voice-info">{{ voices|length }} voces disponibles en 8 idiomas</span><br>
+            <strong>✓ Streaming TTS and PDF Reader powered by Kokoro</strong><br>
+            <span class="voice-info">{{ voices|length }} voices available in 8 languages • Runs on CPU (no GPU required)</span><br>
             <span style="display: inline-block; margin-top: 8px; padding: 6px 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 5px; font-weight: 600; font-size: 0.9em;">
                 💻 Hardware: {{ device_name }}
             </span>
         </div>
 
         <div class="doc-controls">
-            <label for="pdfInput" class="icon-button" title="Cargar PDF" aria-label="Cargar PDF">
-                📄
+            <label for="pdfInput" class="icon-button" title="Load PDF" aria-label="Load PDF">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
             </label>
             <input type="file" id="pdfInput" accept="application/pdf" hidden>
-            <button type="button" class="icon-button" id="cancelPdfBtn" title="Cancelar PDF y volver a texto" aria-label="Cancelar PDF" style="display: none; background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);">
-                ✖️
+            <button type="button" class="icon-button icon-button-danger" id="cancelPdfBtn" title="Cancel PDF and return to text" aria-label="Cancel PDF" style="display: none;">
+                <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
             </button>
             <div class="player-controls">
-                <button type="button" class="control-button" id="rewindBtn" title="Retroceder 10 segundos" aria-label="Retroceder 10 segundos" disabled>⏪</button>
-                <button type="button" class="control-button" id="pauseBtn" title="Pausar" aria-label="Pausar" disabled>⏸</button>
-                <button type="button" class="control-button" id="stopBtn" title="Detener" aria-label="Detener" disabled>⏹</button>
+                <button type="button" class="control-button" id="rewindBtn" title="Rewind 10 seconds" aria-label="Rewind 10 seconds" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
+                </button>
+                <button type="button" class="control-button" id="pauseBtn" title="Pause" aria-label="Pause" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                <button type="button" class="control-button" id="stopBtn" title="Stop" aria-label="Stop" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+                </button>
             </div>
         </div>
 
-        <div id="documentStatus" class="doc-status">Sin documento cargado.</div>
+        <div id="documentStatus" class="doc-status">No document loaded.</div>
         <div id="paragraphContainer" class="paragraph-container"></div>
         
         <form id="ttsForm">
             <div class="form-group" id="textInputGroup">
-                <label for="text">Texto a convertir:</label>
+                <label for="text">Text to convert:</label>
                 <textarea id="text" name="text" placeholder="Welcome to Mr Robot Text to Speech. This is running locally in your computer." required>Welcome to Mr Robot Text to Speech. This is running locally in your computer.</textarea>
             </div>
             
             <div class="form-group" style="display: flex; gap: 15px; align-items: flex-end;">
                 <div style="flex: 1;">
-                    <label for="language">Idioma:</label>
+                    <label for="language">Language:</label>
                     <select id="language" name="language" required>
                         <option value="a" selected>English</option>
                         <option value="e">Español</option>
                     </select>
                 </div>
                 <div style="flex: 2;">
-                    <label for="voice">Selecciona una voz:</label>
+                    <label for="voice">Select a voice:</label>
                     <select id="voice" name="voice" required>
                     <optgroup label="🇺🇸 American English - Female">
                         {% for voice in voices %}
@@ -413,30 +436,30 @@ HTML_TEMPLATE = '''
             
             <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                 <div>
-                    <label for="speed">🎚️ Velocidad: <span id="speedValue">1.0</span>x</label>
+                    <label for="speed">🎚️ Speed: <span id="speedValue">1.0</span>x</label>
                     <input type="range" id="speed" min="0.5" max="2.0" step="0.1" value="1.0" style="width: 100%; cursor: pointer;">
-                    <p style="font-size: 0.85em; color: #666; margin-top: 3px;">0.5x = Muy lento | 1.0x = Normal | 2.0x = Rápido</p>
+                    <p style="font-size: 0.85em; color: #666; margin-top: 3px;">0.5x = Very slow | 1.0x = Normal | 2.0x = Fast</p>
                 </div>
                 <div>
-                    <label for="bufferSize">Buffer de Streaming: <span id="bufferValue">0.5</span>s</label>
+                    <label for="bufferSize">Streaming Buffer: <span id="bufferValue">0.5</span>s</label>
                     <input type="range" id="bufferSize" min="0.5" max="8.0" step="0.5" value="0.5" style="width: 100%; cursor: pointer;">
-                    <p style="font-size: 0.85em; color: #666; margin-top: 3px;">Mayor = menos interrupciones, más latencia</p>
+                    <p style="font-size: 0.85em; color: #666; margin-top: 3px;">Higher = fewer interruptions, more latency</p>
                 </div>
             </div>
             
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                <button type="submit" id="generateBtn">🎵 Generar Audio</button>
+                <button type="submit" id="generateBtn">🎵 Generate Audio</button>
                 <button type="button" id="streamBtn" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">▶️ Start Streaming</button>
             </div>
         </form>
         
         <div class="loading" id="loading">
             <div class="spinner"></div>
-            <p style="margin-top: 15px; color: #667eea;" id="loadingText">Generando audio...</p>
+            <p style="margin-top: 15px; color: #667eea;" id="loadingText">Generating audio...</p>
         </div>
         
         <div id="timer" style="display: none; text-align: center; padding: 15px; background: #fff3cd; border-radius: 10px; margin-top: 20px;">
-            <strong>⏱️ Tiempo de generación:</strong> <span id="timerValue">0.00</span>s
+            <strong>⏱️ Generation time:</strong> <span id="timerValue">0.00</span>s
         </div>
         
         <div id="result"></div>
@@ -539,7 +562,7 @@ HTML_TEMPLATE = '''
                 const emptyMsg = document.createElement('p');
                 emptyMsg.style.color = '#667';
                 emptyMsg.style.fontSize = '0.95em';
-                emptyMsg.textContent = 'Carga un PDF o escribe texto para generar los párrafos.';
+                emptyMsg.textContent = 'Load a PDF or write text to generate paragraphs.';
                 paragraphContainer.appendChild(emptyMsg);
                 return;
             }
@@ -573,20 +596,20 @@ HTML_TEMPLATE = '''
 
         function updateDocumentStatus() {
             if (!documentState.docName) {
-                docStatus.textContent = 'Sin documento cargado.';
+                docStatus.textContent = 'No document loaded.';
                 return;
             }
             const total = documentState.paragraphs.length;
             if (!total) {
-                docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Sin párrafos detectados`;
+                docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • No paragraphs detected`;
                 return;
             }
             if (documentState.currentParagraphIndex >= total) {
-                docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Completado (${total} párrafos)`;
+                docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Completed (${total} paragraphs)`;
                 return;
             }
             const current = Math.min(documentState.currentParagraphIndex + 1, total);
-            docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Párrafo ${current} de ${total}`;
+            docStatus.innerHTML = `📘 <strong>${escapeHtml(documentState.docName)}</strong> • Paragraph ${current} of ${total}`;
         }
 
         function saveProgress(paragraphIndex, seconds) {
@@ -694,7 +717,7 @@ HTML_TEMPLATE = '''
                 documentState.savedSeconds = 0;
                 documentState.progressKey = null;
                 paragraphContainer.innerHTML = '';
-                docStatus.textContent = 'Texto modificado. Presiona Start Streaming para reproducir.';
+                docStatus.textContent = 'Text modified. Press Start Streaming to play.';
                 textInputGroup.style.display = 'block';
                 cancelPdfBtn.style.display = 'none';
             }
@@ -826,7 +849,7 @@ HTML_TEMPLATE = '''
             },
             async consumeStream(response, paragraphIndex) {
                 if (!response.body) {
-                    throw new Error('La respuesta del servidor no contiene datos de streaming');
+                    throw new Error('Server response does not contain streaming data');
                 }
                 this.reader = response.body.getReader();
                 const minBufferSamples = Math.floor(this.sampleRate * this.bufferSeconds);
@@ -868,8 +891,8 @@ HTML_TEMPLATE = '''
                             resultDiv.style.display = 'block';
                             resultDiv.className = 'success';
                             resultDiv.innerHTML = `
-                                <h3>▶️ Reproduciendo párrafo ${paragraphIndex + 1} / ${documentState.paragraphs.length}</h3>
-                                <p>Chunks cargados: ${receivedChunks}</p>
+                                <h3>▶️ Playing paragraph ${paragraphIndex + 1} / ${documentState.paragraphs.length}</h3>
+                                <p>Chunks loaded: ${receivedChunks}</p>
                             `;
                             this.drainPending();
                         } else if (loadingDiv) {
@@ -1005,14 +1028,14 @@ HTML_TEMPLATE = '''
             const voice = voiceSelect.value;
             const language = languageSelect.value;
             if (!text) {
-                alert('Ingresa texto para generar audio.');
+                alert('Enter text to generate audio.');
                 return;
             }
             if (!documentState.docName || documentState.docName === 'manual-input') {
                 setDocumentFromText(text, 'manual-input');
             }
             if (loadingText) {
-                loadingText.textContent = 'Generando audio completo...';
+                loadingText.textContent = 'Generating complete audio...';
             }
             loadingDiv.style.display = 'block';
             resultDiv.style.display = 'none';
@@ -1036,14 +1059,14 @@ HTML_TEMPLATE = '''
                     const elapsed = (Date.now() - startTime) / 1000;
                     resultDiv.className = 'success';
                     resultDiv.innerHTML = `
-                        <h3>✅ Audio generado exitosamente</h3>
-                        <p><strong>Duración:</strong> ${data.duration} segundos</p>
-                        <p><strong>Tiempo de generación:</strong> ${elapsed.toFixed(2)} segundos</p>
+                        <h3>✅ Audio generated successfully</h3>
+                        <p><strong>Duration:</strong> ${data.duration} seconds</p>
+                        <p><strong>Generation time:</strong> ${elapsed.toFixed(2)} seconds</p>
                         <audio controls autoplay>
                             <source src="/audio/${data.filename}" type="audio/wav">
                         </audio>
                         <p style="margin-top: 10px; color: #666;">
-                            <a href="/audio/${data.filename}" download style="color: #667eea;">Descargar audio</a>
+                            <a href="/audio/${data.filename}" download style="color: #667eea;">Download audio</a>
                         </p>
                     `;
                 } else {
@@ -1076,12 +1099,12 @@ HTML_TEMPLATE = '''
             if (!documentState.docName || documentState.docName === 'manual-input') {
                 const manualText = textarea.value.trim();
                 if (!manualText) {
-                    alert('Ingresa un texto o carga un PDF antes de iniciar el streaming.');
+                    alert('Enter text or load a PDF before starting streaming.');
                     return;
                 }
                 const paragraphs = computeParagraphsFromText(manualText);
                 if (!paragraphs.length) {
-                    alert('No hay párrafos para leer.');
+                    alert('No paragraphs to read.');
                     return;
                 }
 
@@ -1100,7 +1123,7 @@ HTML_TEMPLATE = '''
             } else {
                 // PDF or named document: use existing playlist and progress
                 if (!documentState.paragraphs.length) {
-                    alert('No hay párrafos para leer.');
+                    alert('No paragraphs to read.');
                     return;
                 }
                 if (documentState.currentParagraphIndex >= documentState.paragraphs.length) {
@@ -1124,7 +1147,7 @@ HTML_TEMPLATE = '''
             documentState.streaming = true;
             playback.stopRequested = false;
             pauseBtn.disabled = false;
-            pauseBtn.textContent = '⏸️ Pausa';
+            pauseBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
             stopBtn.disabled = false;
             rewindBtn.disabled = false;
             generateBtn.disabled = true;
@@ -1164,10 +1187,10 @@ HTML_TEMPLATE = '''
                     });
                     if (!response.ok) {
                         const errorData = await response.json().catch(() => ({}));
-                        throw new Error(errorData.error || 'Falló el streaming del párrafo.');
+                        throw new Error(errorData.error || 'Failed to stream paragraph.');
                     }
                     if (!response.body) {
-                        throw new Error('El servidor no devolvió datos de audio. Verifica que el texto no esté vacío.');
+                        throw new Error('Server did not return audio data. Verify that the text is not empty.');
                     }
                     await playback.consumeStream(response, index);
                     if (playback.stopRequested) {
@@ -1205,7 +1228,7 @@ HTML_TEMPLATE = '''
                 stopTimer();
                 loadingDiv.style.display = 'none';
                 pauseBtn.disabled = true;
-                pauseBtn.textContent = '⏸️ Pausa';
+                pauseBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
                 stopBtn.disabled = true;
                 rewindBtn.disabled = true;
                 generateBtn.disabled = false;
@@ -1253,10 +1276,10 @@ HTML_TEMPLATE = '''
             }
             await playback.pauseOrResume();
             if (playback.audioContext && playback.audioContext.state === 'suspended') {
-                pauseBtn.textContent = '▶️ Reanudar';
+                pauseBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
                 saveProgress(documentState.currentParagraphIndex, 0);
             } else {
-                pauseBtn.textContent = '⏸️ Pausa';
+                pauseBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
             }
         });
 
@@ -1277,7 +1300,7 @@ HTML_TEMPLATE = '''
                 updateDocumentStatus();
             }
             pauseBtn.disabled = true;
-            pauseBtn.textContent = '⏸️ Pausa';
+            pauseBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
             stopBtn.disabled = true;
             rewindBtn.disabled = true;
             generateBtn.disabled = false;

@@ -19,22 +19,62 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
 
 # Virtual Environment
 venv/
 ENV/
+env/
+.venv
 
 # IDE
 .idea/
 .vscode/
 *.swp
 *.swo
+*~
 
-# Project specific
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Project specific - Audio files
+audio/
 output*.wav
+*.wav
+*.mp3
+*.aac
+
+# Project specific - Models
 *.pth
 *.onnx
+*.pt
+*.bin
+*.safetensors
 voices/
 voices/*.pt
 voices/**/*.pt
+models/
 config.json
+
+# Logs
+*.log
+logs/
+/tmp/kokoro_server.log
+
+# Temporary files
+temp/
+tmp/
+*.tmp
+*.bak
+
+# Test coverage
+.coverage
+htmlcov/
+.pytest_cache/
+

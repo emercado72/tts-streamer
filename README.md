@@ -1,503 +1,272 @@
-# Kokoro TTS Local
+# TTS Streamer
 
-A local implementation of the Kokoro Text-to-Speech model, featuring dynamic module loading, automatic dependency management, and a web interface.
+A real-time Text-to-Speech streaming application with PDF reader support, powered by Kokoro-82M TTS engine.
 
-## Features
+![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Python](https://img.shields.io/badge/Python-3.9%2B-green.svg)
+![Status](https://img.shields.io/badge/Status-Active-success.svg)
 
-- Local text-to-speech synthesis using the Kokoro-82M model
-- Multiple voice support with easy voice selection (54 voices available across 8 languages)
-- Automatic model and voice downloading from Hugging Face
-- **Offline mode support** - Run completely offline after initial setup
-- Phoneme output support and visualization
-- Interactive CLI and web interface
-- Voice listing functionality
-- Cross-platform support (Windows, Linux, macOS)
-- Real-time generation progress display
-- Multiple output formats (WAV, MP3, AAC)
-- Enhanced security and code quality features
-- Centralized configuration management
-- Comprehensive dependency validation
-- Memory management and optimization
-- Thread-safe operations for multi-user scenarios
+## 🎯 Overview
 
-## Recent Improvements
+TTS Streamer is a web-based application that provides real-time text-to-speech streaming with advanced features including PDF reading, speed control, and session persistence. Built on top of the powerful [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) TTS engine by [hexgrad](https://github.com/hexgrad/kokoro), this project adds a complete streaming infrastructure and user-friendly interface for seamless audio playback.
 
-This project has been significantly enhanced with security and code quality improvements:
+### Key Features
 
-### 🔒 Security Enhancements
-- **Fixed critical security vulnerability** in model loading by using `weights_only=True` for `torch.load`
-- **Removed public exposure** of Gradio interface (`share=False`) to prevent accidental public access
-- **Added comprehensive input validation** for all user inputs with regex pattern matching
-- **Enhanced resource management** with proper cleanup and warning systems
+- 🎙️ **Real-time Streaming**: Progressive audio streaming with minimal latency
+- 📄 **PDF Reader**: Load and read PDF documents with automatic paragraph detection
+- 🎚️ **Speed Control**: Adjustable playback speed from 0.5x to 2.0x
+- 💾 **Session Persistence**: Resume reading from where you left off
+- 🌍 **Multi-language Support**: 54 voices across 8 languages (English, Spanish, French, German, Italian, Portuguese, Hindi, Chinese, Japanese)
+- 💻 **CPU Optimized**: Runs efficiently without GPU requirements
+- 🎨 **Modern UI**: Clean, minimalist interface with intuitive controls
+- ⏸️ **Playback Controls**: Play, pause, stop, and rewind functionality
+- 📊 **Progress Tracking**: Visual paragraph highlighting and progress indicators
 
-### 🛠️ Code Quality Improvements
-- **Replaced hardcoded values** with named constants for better maintainability
-- **Added comprehensive type hints** throughout the codebase for better IDE support and safety
-- **Enhanced thread safety** with proper locking mechanisms for concurrent operations
-- **Improved error handling** with specific error types and consistent messaging
-- **Added proper warning suppression** for model-related deprecation warnings
+## 🚀 What's New in TTS Streamer
 
-### 📁 New Components
-- **`config.py`** - Centralized configuration management system
-- **`dependency_checker.py`** - Comprehensive dependency validation and CUDA detection
-- **`IMPROVEMENTS.md`** - Detailed documentation of all enhancements
+This project extends the original Kokoro-TTS-Local with:
 
-For complete details, see [`IMPROVEMENTS.md`](IMPROVEMENTS.md).
+### Original Contributions by [Eusebio Mercado](https://github.com/emercado72)
 
-## Prerequisites
+- **Real-time Audio Streaming Engine**
+  - Progressive chunk-based audio delivery
+  - Adaptive buffering system for smooth playback
+  - AudioContext-based Web Audio API implementation
+  
+- **PDF Integration**
+  - PDF.js integration for document parsing
+  - Intelligent paragraph segmentation
+  - Progress persistence across sessions
+  
+- **Enhanced Web Interface**
+  - Responsive single-page application
+  - Real-time playback status indicators
+  - Document management controls
+  - Minimalist SVG-based UI controls
+  
+- **Session Management**
+  - localStorage-based progress tracking
+  - Resume functionality for long documents
+  - Multi-document support
 
-- Python 3.8 or higher
-- FFmpeg (optional, for MP3/AAC conversion)
-- CUDA-compatible GPU (optional, for faster generation)
-- Git (for version control and package management)
+## 🛠️ Installation
 
-## Installation
+### Prerequisites
 
-1. Clone the repository and create a Python virtual environment:
+- Python 3.9 or higher
+- FFmpeg (optional, for additional audio format support)
+- espeak-ng (for phonemization)
+
+### macOS Installation
+
 ```bash
-# Windows
-python -m venv venv
-.\venv\Scripts\activate
+# Clone the repository
+git clone https://github.com/emercado72/tts-streamer.git
+cd tts-streamer
 
-# Linux/macOS
-python3 -m venv venv
-source venv/bin/activate
-```
+# Install espeak-ng
+brew install espeak
 
-2. Install dependencies:
-```bash
+# Install Python dependencies
 pip install -r requirements.txt
+
+# Download required models (automatic on first run)
+python web_interface.py
 ```
 
-**Alternative Installation (Simplified):**
-For a simpler setup, you can also install the official Kokoro package directly:
-```bash
-pip install kokoro soundfile
-apt-get install espeak-ng  # On Linux
-# or brew install espeak  # On macOS
-```
-
-3. (Optional) For GPU acceleration, install PyTorch with CUDA support:
-```bash
-# For CUDA 11.8
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-
-# For CUDA 12.1
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
-
-# For CUDA 12.6
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
-
-# For CUDA 12.8 (for RTX 50-series cards)
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
-```
-
-You can verify CUDA support is enabled with:
-```python
-import torch
-print(torch.cuda.is_available())  # Should print True if CUDA is available
-```
-
-The system will automatically download required models and voice files on first run.
-
-## Offline Mode
-
-After the initial setup, you can run Kokoro-TTS-Local completely offline without an internet connection.
-
-### Quick Start - Offline Mode
-
-**Linux/macOS:**
-```bash
-export HF_HUB_OFFLINE=1
-python tts_demo.py
-```
-
-**Windows (PowerShell):**
-```powershell
-$env:HF_HUB_OFFLINE="1"
-python tts_demo.py
-```
-
-**Windows (Command Prompt):**
-```cmd
-set HF_HUB_OFFLINE=1
-python tts_demo.py
-```
-
-### Requirements for Offline Mode
-
-Before enabling offline mode, ensure you have:
-1. Run the application at least once with internet connection
-2. Downloaded the model file (`kokoro-v1_0.pth`)
-3. Downloaded the config file (`config.json`)
-4. Downloaded at least one voice file in the `voices/` directory
-
-### Testing Offline Mode
-
-Use the provided test script to verify your offline setup:
+### Linux Installation
 
 ```bash
-export HF_HUB_OFFLINE=1  # Enable offline mode
-python test_offline.py   # Run the test
+# Clone the repository
+git clone https://github.com/emercado72/tts-streamer.git
+cd tts-streamer
+
+# Install espeak-ng
+sudo apt-get install espeak-ng
+
+# Install Python dependencies
+pip install -r requirements.txt
+
+# Start the server
+python web_interface.py
 ```
 
-For detailed offline usage instructions, troubleshooting, and best practices, see [`OFFLINE_USAGE.md`](OFFLINE_USAGE.md).
-
-## Usage
-
-You can use either the command-line interface or the web interface:
-
-### Command Line Interface
-
-Run the interactive CLI:
-```bash
-python tts_demo.py
-```
-
-The CLI provides an interactive menu with the following options:
-1. List available voices - Shows all available voice options
-2. Generate speech - Interactive process to:
-   - Select a voice from the numbered list
-   - Enter text to convert to speech
-   - Adjust speech speed (0.5-2.0)
-3. Exit - Quit the program
-
-Example session:
-```
-=== Kokoro TTS Menu ===
-1. List available voices
-2. Generate speech
-3. Exit
-Select an option (1-3): 2
-
-Available voices:
-1. af_alloy
-2. af_aoede
-3. af_bella
-...
-
-Select a voice number (or press Enter for default 'af_bella'): 3
-
-Enter the text you want to convert to speech
-(or press Enter for default text)
-> Hello, world!
-
-Enter speech speed (0.5-2.0, default 1.0): 1.2
-
-Generating speech for: 'Hello, world!'
-Using voice: af_bella
-Speed: 1.2x
-...
-```
-
-### Web Interface
-
-For a more user-friendly experience, launch the web interface:
+### Windows Installation
 
 ```bash
-python gradio_interface.py
+# Clone the repository
+git clone https://github.com/emercado72/tts-streamer.git
+cd tts-streamer
+
+# Install espeak-ng from GitHub releases
+# Download from: https://github.com/espeak-ng/espeak-ng/releases
+
+# Install Python dependencies
+pip install -r requirements.txt
+
+# Start the server
+python web_interface.py
 ```
 
-Then open your browser to the URL shown in the console (typically http://localhost:7860).
+## 📖 Usage
 
-The web interface provides:
-- Easy voice selection from a dropdown menu
-- Text input field with examples
-- Real-time generation progress
-- Audio playback in the browser
-- Multiple output format options (WAV, MP3, AAC)
-- Download options for generated audio
-
-### Dependency Validation
-
-Before running the application, you can validate your system setup:
+### Starting the Server
 
 ```bash
-python dependency_checker.py
+python web_interface.py
 ```
 
-This will check:
-- Python version compatibility
-- All required dependencies and their versions
-- CUDA availability and GPU detection
-- System memory and disk space
-- Audio system functionality
+The server will start on `http://localhost:8080`
 
-### Configuration Management
+### Basic Text-to-Speech
 
-The system now includes centralized configuration management:
+1. Enter or paste text in the text area
+2. Select language and voice
+3. Adjust speed if desired (0.5x - 2.0x)
+4. Click "Start Streaming" for real-time playback
+5. Or click "Generate Audio" to create a downloadable file
 
-```python
-from config import config
+### Reading PDF Documents
 
-# Get configuration values
-sample_rate = config.get("audio.sample_rate")
-max_text_length = config.get("limits.max_text_length")
+1. Click the PDF icon to load a document
+2. Wait for automatic paragraph detection
+3. Click "Start Streaming" to begin reading
+4. Use pause/resume controls as needed
+5. Progress is automatically saved
+6. Click the ✖️ button to remove PDF and return to text input
 
-# Set configuration values
-config.set("audio.sample_rate", 48000)
-config.set("interface.auto_play", True)
+### Playback Controls
 
-# Save configuration
-config.save()
-```
+- **Play/Pause**: Toggle between playing and paused states
+- **Stop**: Stop playback and reset
+- **Rewind**: Go back 10 seconds
+- **Speed Slider**: Adjust playback speed in real-time
+- **Buffer Size**: Control latency vs. smoothness trade-off
 
-Configuration files are automatically created with sensible defaults.
+## 🎨 Available Voices
 
-## Available Voices
+### English (American)
+- af_bella, af_sarah, af_nicole, af_jessica (Female)
+- am_michael, am_adam (Male)
 
-The system includes 54 different voices across 8 languages:
+### English (British)
+- bf_emma, bf_isabella (Female)
+- bm_george, bm_lewis (Male)
 
-### 🇺🇸 American English (20 voices)
-**Language code: 'a'**
+### Spanish
+- ef_dora (Female)
+- em_alex, em_santa (Male)
 
-**Female voices (af_*):**
-- af_heart: ❤️ Premium quality voice (Grade A)
-- af_alloy: Clear and professional (Grade C)
-- af_aoede: Smooth and melodic (Grade C+)
-- af_bella: 🔥 Warm and friendly (Grade A-)
-- af_jessica: Natural and engaging (Grade D)
-- af_kore: Bright and energetic (Grade C+)
-- af_nicole: 🎧 Professional and articulate (Grade B-)
-- af_nova: Modern and dynamic (Grade C)
-- af_river: Soft and flowing (Grade D)
-- af_sarah: Casual and approachable (Grade C+)
-- af_sky: Light and airy (Grade C-)
+### French
+- ff_siwis (Female)
 
-**Male voices (am_*):**
-- am_adam: Strong and confident (Grade F+)
-- am_echo: Resonant and clear (Grade D)
-- am_eric: Professional and authoritative (Grade D)
-- am_fenrir: Deep and powerful (Grade C+)
-- am_liam: Friendly and conversational (Grade D)
-- am_michael: Warm and trustworthy (Grade C+)
-- am_onyx: Rich and sophisticated (Grade D)
-- am_puck: Playful and energetic (Grade C+)
-- am_santa: Holiday-themed voice (Grade D-)
+### Hindi
+- hf_alpha, hf_beta (Female)
+- hm_omega, hm_psi (Male)
 
-### 🇬🇧 British English (8 voices)
-**Language code: 'b'**
+### Italian
+- if_sara (Female)
+- im_nicola (Male)
 
-**Female voices (bf_*):**
-- bf_alice: Refined and elegant (Grade D)
-- bf_emma: Warm and professional (Grade B-)
-- bf_isabella: Sophisticated and clear (Grade C)
-- bf_lily: Sweet and gentle (Grade D)
+### Portuguese (Brazilian)
+- pf_dora (Female)
+- pm_alex, pm_santa (Male)
 
-**Male voices (bm_*):**
-- bm_daniel: Polished and professional (Grade D)
-- bm_fable: Storytelling and engaging (Grade C)
-- bm_george: Classic British accent (Grade C)
-- bm_lewis: Modern British accent (Grade D+)
+### Chinese (Mandarin)
+- 20+ voices available with `zm_` and `zf_` prefixes
 
-### 🇯🇵 Japanese (5 voices)
-**Language code: 'j'**
+### Japanese
+- Multiple voices available with `jf_` and `jm_` prefixes
 
-**Female voices (jf_*):**
-- jf_alpha: Standard Japanese female (Grade C+)
-- jf_gongitsune: Based on classic tale (Grade C)
-- jf_nezumi: Mouse bride tale voice (Grade C-)
-- jf_tebukuro: Glove story voice (Grade C)
+## 🏗️ Architecture
 
-**Male voices (jm_*):**
-- jm_kumo: Spider thread tale voice (Grade C-)
+### Backend (Python/Flask)
+- `web_interface.py`: Main Flask application with embedded HTML/CSS/JS
+- `models.py`: TTS model management and speech generation
+- `config.py`: Configuration management
+- Streaming endpoint: `/stream` (POST)
+- Generation endpoint: `/generate` (POST)
 
-### 🇨🇳 Mandarin Chinese (8 voices)
-**Language code: 'z'**
+### Frontend (Vanilla JavaScript)
+- AudioContext-based streaming playback
+- pdf.js for PDF parsing
+- localStorage for progress persistence
+- Real-time UI updates
 
-**Female voices (zf_*):**
-- zf_xiaobei: Chinese female voice (Grade D)
-- zf_xiaoni: Chinese female voice (Grade D)
-- zf_xiaoxiao: Chinese female voice (Grade D)
-- zf_xiaoyi: Chinese female voice (Grade D)
+## 🤝 Contributing
 
-**Male voices (zm_*):**
-- zm_yunjian: Chinese male voice (Grade D)
-- zm_yunxi: Chinese male voice (Grade D)
-- zm_yunxia: Chinese male voice (Grade D)
-- zm_yunyang: Chinese male voice (Grade D)
+Contributions are welcome! Please feel free to submit pull requests or open issues for bugs and feature requests.
 
-**Note:** For Chinese TTS setup and usage, see [CHINESE_TTS_GUIDE.md](CHINESE_TTS_GUIDE.md) or [README_CHINESE_TTS.md](README_CHINESE_TTS.md).
+### Development Setup
 
-### 🇪🇸 Spanish (3 voices)
-**Language code: 'e'**
-
-**Female voices (ef_*):**
-- ef_dora: Spanish female voice
-
-**Male voices (em_*):**
-- em_alex: Spanish male voice
-- em_santa: Spanish holiday voice
-
-### 🇫🇷 French (1 voice)
-**Language code: 'f'**
-
-**Female voices (ff_*):**
-- ff_siwis: French female voice (Grade B-)
-
-### 🇮🇳 Hindi (4 voices)
-**Language code: 'h'**
-
-**Female voices (hf_*):**
-- hf_alpha: Hindi female voice (Grade C)
-- hf_beta: Hindi female voice (Grade C)
-
-**Male voices (hm_*):**
-- hm_omega: Hindi male voice (Grade C)
-- hm_psi: Hindi male voice (Grade C)
-
-### 🇮🇹 Italian (2 voices)
-**Language code: 'i'**
-
-**Female voices (if_*):**
-- if_sara: Italian female voice (Grade C)
-
-**Male voices (im_*):**
-- im_nicola: Italian male voice (Grade C)
-
-### 🇧🇷 Brazilian Portuguese (3 voices)
-**Language code: 'p'**
-
-**Female voices (pf_*):**
-- pf_dora: Portuguese female voice
-
-**Male voices (pm_*):**
-- pm_alex: Portuguese male voice
-- pm_santa: Portuguese holiday voice
-
-**Note:** Quality grades (A to F) indicate the overall quality based on training data quality and duration. Higher grades generally produce better speech quality.
-
-## Project Structure
-
-```
-.
-├── .cache/                 # Cache directory for downloaded models
-│   └── huggingface/       # Hugging Face model cache
-├── .git/                   # Git repository data
-├── .gitignore             # Git ignore rules
-├── __pycache__/           # Python cache files
-├── voices/                # Voice model files (downloaded on demand)
-│   └── *.pt              # Individual voice files
-├── venv/                  # Python virtual environment
-├── outputs/               # Generated audio files directory
-├── LICENSE                # Apache 2.0 License file
-├── README.md             # Project documentation
-├── README_CHINESE_TTS.md # Chinese TTS quick reference
-├── CHINESE_TTS_GUIDE.md  # Complete Chinese TTS guide
-├── IMPROVEMENTS.md       # Detailed improvement documentation
-├── models.py             # Core TTS model implementation
-├── gradio_interface.py   # Web interface implementation
-├── tts_demo.py          # CLI implementation (English)
-├── chinese_tts_demo.py   # CLI implementation (Chinese)
-├── chinese_config.py     # Chinese text processing
-├── setup_chinese_tts.py  # Chinese TTS setup script
-├── config.py            # Centralized configuration management
-├── dependency_checker.py # Dependency validation and system checks
-├── speed_dial.py        # Quick preset management system
-├── config.json          # Model configuration file
-└── requirements.txt     # Python dependencies (no version constraints)
-```
-
-## Model Information
-
-The project uses the latest Kokoro model from Hugging Face:
-- Repository: [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
-- Model file: `kokoro-v1_0.pth` (downloaded automatically)
-- Sample rate: 24kHz
-- Voice files: Located in the `voices/` directory (downloaded automatically)
-- Available voices: 54 voices across 8 languages
-- Languages: American English ('a'), British English ('b'), Japanese ('j'), Mandarin Chinese ('z'), Spanish ('e'), French ('f'), Hindi ('h'), Italian ('i'), Brazilian Portuguese ('p')
-- Model size: 82M parameters
-
-## Troubleshooting
-
-Common issues and solutions:
-
-### Quick System Check
-
-First, run the dependency checker to identify potential issues:
 ```bash
-python dependency_checker.py
+# Clone and install
+git clone https://github.com/emercado72/tts-streamer.git
+cd tts-streamer
+pip install -r requirements.txt
+
+# Run in development mode
+python web_interface.py
 ```
 
-This will automatically detect and report:
-- Missing or incompatible dependencies
-- CUDA/GPU configuration issues
-- System resource problems
-- Audio system issues
+## 📜 License
 
-### Common Issues
+This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
 
-1. **Offline Mode / Network Connection Issues**
-   - **Problem:** Getting "Failed to resolve 'huggingface.co'" errors even with cached files
-   - **Solution:** Enable offline mode with `export HF_HUB_OFFLINE=1` (Linux/macOS) or `$env:HF_HUB_OFFLINE="1"` (Windows)
-   - **See:** [`OFFLINE_USAGE.md`](OFFLINE_USAGE.md) for complete offline setup guide
+## 🙏 Acknowledgments
 
-2. **Model Download Issues**
-   - Ensure stable internet connection
-   - Check Hugging Face is accessible
-   - Verify sufficient disk space
-   - Try clearing the `.cache/huggingface` directory
+### Core TTS Engine
+- **[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)** by [hexgrad](https://github.com/hexgrad/kokoro) - The powerful TTS engine that makes this possible (Apache 2.0 License)
+- **[StyleTTS 2](https://github.com/yl4579/StyleTTS2)** by [@yl4579](https://huggingface.co/yl4579) - Architecture foundation for Kokoro
 
-3. **CUDA/GPU Issues**
-   - Verify CUDA installation with `nvidia-smi`
-   - Update GPU drivers
-   - Install PyTorch with CUDA support using the appropriate command:
-     ```bash
-     # For CUDA 11.8
-     pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+### Original Base Project
+- **[Kokoro-TTS-Local](https://github.com/PierrunoYT/Kokoro-TTS-Local)** by [PierrunoYT](https://github.com/PierrunoYT) - Initial local implementation with web interface
 
-     # For CUDA 12.1
-     pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+### Streaming Implementation & UI
+- **Streaming Engine, PDF Integration, and Enhanced UI** by [Eusebio Mercado](https://github.com/emercado72) - Real-time streaming infrastructure, PDF reader, session management, and modern web interface
 
-     # For CUDA 12.6
-     pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
+### Libraries & Tools
+- **[pdf.js](https://mozilla.github.io/pdf.js/)** by Mozilla - PDF parsing and rendering
+- **[Flask](https://flask.palletsprojects.com/)** - Web framework
+- **[PyTorch](https://pytorch.org/)** - Machine learning framework
+- **[espeak-ng](https://github.com/espeak-ng/espeak-ng)** - Text-to-phoneme conversion
 
-     # For CUDA 12.8 (for RTX 50-series cards)
-     pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
-     ```
-   - Verify CUDA is available in PyTorch:
-     ```python
-     import torch
-     print(torch.cuda.is_available())  # Should print True
-     ```
-   - Fall back to CPU if needed
+## 🐛 Known Issues
 
-4. **Audio Output Issues**
-   - Check system audio settings
-   - Verify output directory permissions
-   - Install FFmpeg for MP3/AAC support
-   - Try different output formats
+- Large PDFs may take a few seconds to parse
+- Browser cache may require hard refresh (Cmd+Shift+R / Ctrl+Shift+F5) after server restarts
+- MPS (Apple Silicon GPU) support is experimental
 
-5. **Voice File Issues**
-   - Delete and let system redownload voice files
-   - Check `voices/` directory permissions
-   - Verify voice file integrity
-   - Try using a different voice
+## 🔮 Roadmap
 
-6. **Web Interface Issues**
-   - Check port 7860 availability
-   - Try different browser
-   - Clear browser cache
-   - Check network firewall settings
+- [ ] Playlist support for multiple documents
+- [ ] Voice cloning capabilities
+- [ ] Browser extension for reading web pages
+- [ ] Mobile app version
+- [ ] Cloud deployment templates
+- [ ] API documentation
+- [ ] Docker containerization
 
-For any other issues:
-1. Check the console output for error messages
-2. Verify all prerequisites are installed
-3. Ensure virtual environment is activated
-4. Check system resource usage
-5. Try reinstalling dependencies
+## 💬 Support
 
-## Contributing
+- **Issues**: [GitHub Issues](https://github.com/emercado72/tts-streamer/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/emercado72/tts-streamer/discussions)
+- **Kokoro Discord**: [https://discord.gg/QuGxSWBfQy](https://discord.gg/QuGxSWBfQy)
 
-Feel free to contribute by:
-1. Opening issues for bugs or feature requests
-2. Submitting pull requests with improvements
-3. Helping with documentation
-4. Testing different voices and reporting issues
-5. Suggesting new features or optimizations
-6. Testing on different platforms and reporting results
+## 📊 Project Stats
 
-## License
+- **54 Voices** across 8 languages
+- **82M Parameters** in the TTS model
+- **Runs on CPU** - No GPU required
+- **Real-time Streaming** - Progressive audio delivery
+- **Apache 2.0 Licensed** - Free for commercial use
 
-Apache 2.0 - See LICENSE file for details
+## 🌟 Star History
+
+If you find this project useful, please consider giving it a star! ⭐
+
+---
+
+**Built with ❤️ by [Eusebio Mercado](https://github.com/emercado72)**
+
+**Powered by [Kokoro-82M](https://github.com/hexgrad/kokoro) TTS Engine**
