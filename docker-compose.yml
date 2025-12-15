@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  tts-streamer:
+    build: .
+    container_name: tts-streamer
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./voices:/app/voices
+      - ./config.json:/app/config.json
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1

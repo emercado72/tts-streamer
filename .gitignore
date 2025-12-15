@@ -48,6 +48,11 @@ audio/
 output*.wav
 *.wav
 *.mp3
+
+# Docker
+tts-image.tar
+server.log
+server.pid
 *.aac
 
 # Project specific - Models
